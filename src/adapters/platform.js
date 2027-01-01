@@ -33,7 +33,7 @@ export function createPlatformAdapter() {
       }
       return () => updateListeners.delete(cb);
     },
-    applyUpdateAndReload(versionTag = '16') {
+    applyUpdateAndReload(versionTag = '17') {
       if (waitingWorker) {
         try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch { /* ignore */ }
       }

@@ -95,6 +95,9 @@ export class GameScene extends Phaser.Scene {
     this.facing = 1;
     this.dialogueQueue = [];
     this.activeDialogue = null;
+    this.introPlaying = false;
+    this.introActors = [];
+    this.groundedDecorations = [];
     this.pausedMenu = false;
     this.pauseCursor = 0;
     this.levelComplete = false;
@@ -271,7 +274,7 @@ export class GameScene extends Phaser.Scene {
 
     // Pause button handler on HTML shell if present
     this._onExternalPause = () => {
-      if (!this.activeDialogue && !this.levelComplete) {
+      if (!this.introPlaying && !this.activeDialogue && !this.levelComplete) {
         this.togglePauseMenu();
       }
     };
@@ -302,17 +305,48 @@ export class GameScene extends Phaser.Scene {
       chestsOpened: this.chests.filter((c) => c.opened).length,
       objective: this.levelData.subtitle,
       dialogueOpen: Boolean(this.activeDialogue),
+      introPlaying: this.introPlaying,
       paused: this.pausedMenu,
       deathCount: this.deathCount,
     });
 
-    // Level 1 minimal intro dialogue
-    if (L.hasDialogueIntro) {
+    // Opening scene: the monsters escape with the village's food before Roque volunteers.
+    if (L.hasDialogueIntro) this.playVillageIntro();
+  }
+
+  playVillageIntro() {
+    this.introPlaying = true;
+    this.timer = setPauseDialogue(this.timer, true);
+    this.player.body.reset(this.player.x, this.levelData.groundY - 18);
+    this.player.setVisible(false);
+    this.playerShadow.setVisible(false);
+    this.physics.world.pause();
+    this.cameras.main.centerOn(this.player.x, this.player.y);
+    const ground = this.levelData.groundY;
+    const types = ['enemy_green', 'enemy_purple', 'enemy_red'];
+    // Use the original animated monster sprites and full food baskets, never gameplay enemies.
+    types.forEach((type, i) => {
+      const start = 122 + i * 73;
+      const actor = this.add.sprite(start, ground + 4, type)
+        .setOrigin(0.5, 1).setDepth(12).play(type + '-walk');
+      const food = this.add.image(start + 13, ground - 26, 'basket_full')
+        .setOrigin(0.5, 1).setDepth(13);
+      this.introActors.push(actor, food);
+      this.tweens.add({
+        targets: actor, x: 535 + i * 34, duration: 2400 - i * 120, ease: 'Linear',
+        onUpdate: () => food.setPosition(actor.x + 13, ground - 26 + Math.sin(actor.x * 0.20) * 2),
+      });
+    });
+    // The cinematic is short and noninteractive; it never consumes inventory or time.
+    this.time.delayedCall(2550, () => {
+      this.introActors.forEach(actor => actor.destroy());
+      this.introActors = [];
+      this.introPlaying = false;
       this.enqueueDialogue([
-        { speaker: 'ALDEANOS', text: '¿Quién podrá ayudarnos?' },
-        { speaker: 'ROQUE', text: '¡Yo lo haré!' },
+        { speaker: 'ALDEANOS', text: '¡Los monstruos se llevaron la comida! ¿Quién podrá ayudarnos?' },
+        { speaker: 'ROQUE', text: '¡Yo lo haré!', revealRoque: true },
       ]);
-    }
+    });
   }
 
   getSurfaceYAt(L, x) {
@@ -359,14 +393,25 @@ export class GameScene extends Phaser.Scene {
       else if (theme === 'cave') key = 'deco_crystal';
       else if (theme === 'castle' && x < 3400) key = 'deco_crystal';
       if (!key) continue;
-      const surfY = this.getSurfaceYAt(L, x);
-      // Tuck roots/bases +6px into grass line and keep behind foreground characters
-      this.add.image(x, surfY + 6, key).setOrigin(0.5, 1).setAlpha(0.94).setDepth(2);
+      // The entire decoration footprint must be supported by one real ground segment.
+      // A center-only check allowed houses to straddle or float over a pit.
+      const halfWidth = this.textures.get(key).getSourceImage().width / 2;
+      const margin = halfWidth + 8;
+      const candidates = L.platforms.filter(p => p.tile === 0 && p.w >= margin * 2)
+        .map(p => ({ p, center: Phaser.Math.Clamp(x, p.x + margin, p.x + p.w - margin) }))
+        .sort((a, b) => Math.abs(a.center - x) - Math.abs(b.center - x));
+      const grounded = candidates[0];
+      if (!grounded || Math.abs(grounded.center - x) > 72) continue;
+      const center = grounded.center;
+      if (Math.abs(center - L.checkpointX) < 110 || (L.boss && Math.abs(center - L.boss.x) < 260)) continue;
+      const surfY = grounded.p.y;
+      const deco = this.add.image(center, surfY + 6, key).setOrigin(0.5, 1).setAlpha(0.94).setDepth(2);
+      this.groundedDecorations.push({ key, center, surfY, halfWidth, sprite: deco });
       // Walkable one-way roof platform aligned to the opaque top edge of foreground deco_house!
       if (key === 'deco_house') {
         const roofW = 76;
         const roofTopY = surfY + 6 - 68;
-        const roof = this.add.rectangle(x, roofTopY + 5, roofW, 10, 0x000000, 0);
+        const roof = this.add.rectangle(center, roofTopY + 5, roofW, 10, 0x000000, 0);
         this.physics.add.existing(roof, true);
         roof.body.checkCollision.up = true;
         roof.body.checkCollision.down = false;
@@ -576,20 +621,22 @@ export class GameScene extends Phaser.Scene {
 
   createDialogueUi() {
     this.dialogueBox = this.add.container(0, 0).setScrollFactor(0).setDepth(200).setVisible(false);
-    const bg = this.add.rectangle(240, 168, 396, 62, 0x1b142d, 0.97).setStrokeStyle(2.5, 0xf4c95d);
-    this.dlgSpeaker = this.add.text(54, 148, '', {
+    // Compact caption in the free top/bottom screen band rather than over the actors.
+    const bg = this.add.rectangle(240, 0, 410, 48, 0x1b142d, 0.97).setStrokeStyle(2, 0xf4c95d);
+    this.dlgSpeaker = this.add.text(45, -20, '', {
       fontFamily: '"Courier New", monospace',
       fontSize: '9px',
       fontStyle: 'bold',
       color: '#ffd166',
     });
-    this.dlgText = this.add.text(54, 163, '', {
+    this.dlgText = this.add.text(45, -7, '', {
       fontFamily: '"Courier New", monospace',
       fontSize: '10px',
       color: '#fff8e7',
-      wordWrap: { width: 380 },
+      wordWrap: { width: 350 },
+      lineSpacing: 1,
     });
-    const prompt = this.add.text(426, 188, 'A ▶', {
+    const prompt = this.add.text(436, 17, 'A ▶', {
       fontFamily: '"Courier New", monospace',
       fontSize: '8.5px',
       fontStyle: 'bold',
@@ -632,7 +679,7 @@ export class GameScene extends Phaser.Scene {
       strokeThickness: 2,
     }).setOrigin(0.5).setVisible(Boolean(this.rq.platform?.isUpdateReady?.()));
     this.pauseUpdateBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-      this.rq.platform?.applyUpdateAndReload?.('16');
+      this.rq.platform?.applyUpdateAndReload?.('17');
     });
     this.pauseContainer.add([dim, box, title, ...this.pauseItems, verText, this.pauseUpdateBtn]);
   }
@@ -649,9 +696,19 @@ export class GameScene extends Phaser.Scene {
       this.activeDialogue = null;
       this.dialogueBox.setVisible(false);
       this.timer = setPauseDialogue(this.timer, false);
+      this.physics.world.resume();
       return;
     }
     this.activeDialogue = this.dialogueQueue.shift();
+    if (this.activeDialogue.revealRoque) {
+      this.player.setVisible(true);
+      this.playerShadow.setVisible(true);
+      this.player.play('roque-idle', true);
+    }
+    const screenY = this.player.y - this.cameras.main.scrollY;
+    // Level 1's characters are near ground. Other conversations choose the opposite band.
+    this.dialogueBox.y = screenY < 120 ? 241 : (this.bossState ? 91 : 72);
+    this.physics.world.pause();
     this.dlgSpeaker.setText(this.activeDialogue.speaker);
     this.dlgText.setText(this.activeDialogue.text);
     this.dialogueBox.setVisible(true);
@@ -736,6 +793,10 @@ export class GameScene extends Phaser.Scene {
     input.update();
 
     if (this.levelComplete) return;
+    if (this.introPlaying) {
+      this.updateHud();
+      return;
+    }
 
     // Handle pause menu navigation
     if (this.pausedMenu) {
@@ -927,17 +988,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   performAttack(source = 'stick') {
-    this.attackCooldownMs = 260;
-    this.attackAnimMs = 190;
     let dmg = computePlayerAttackDamage(this.inv, source);
     if (source === 'stick') {
       const res = useStickHit(this.inv);
+      // With no sticks, do not animate, play attack audio, create a hitbox or damage anything.
+      if (!res.used) {
+        this.attackCooldownMs = 260;
+        this.spawnFloatText(this.player.x, this.player.y - 26, 'SIN PALOS', '#ffd166');
+        return false;
+      }
       this.inv = res.inv;
       dmg = res.damage;
       if (res.brokeStick) {
         this.spawnFloatText(this.player.x, this.player.y - 26, 'PALO ROTO', '#ff9f1c');
       }
     }
+    this.attackCooldownMs = 260;
+    this.attackAnimMs = 190;
     this.rq.sfx.attack();
     if (source === 'parrot' && this.parrotSprite && this.parrotSprite.visible) {
       this.parrotPeckMs = 260;

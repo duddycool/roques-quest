@@ -1,6 +1,6 @@
 # Roque’s Quest
 
-Aventura original de plataformas 16-bit, beta web V16. Seis niveles, tres compañeros, controles táctiles y de teclado, progreso local y funcionamiento offline tras la primera carga.
+Aventura original de plataformas 16-bit, beta web V17. Seis niveles, tres compañeros, controles táctiles y de teclado, progreso local y funcionamiento offline tras la primera carga.
 
 ## Jugar
 https://duddycool.github.io/roques-quest/

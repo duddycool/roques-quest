@@ -58,7 +58,7 @@ export function useStickHit(inv) {
     return { inv, used: true, brokeStick: false, damage: GAME_CONSTANTS.BASE_PLAYER_DAMAGE * GAME_CONSTANTS.DIAMOND_DAMAGE_MULTIPLIER };
   }
   if (inv.sticks <= 0) {
-    return { inv, used: false, brokeStick: false, damage: GAME_CONSTANTS.BASE_PLAYER_DAMAGE };
+    return { inv, used: false, brokeStick: false, damage: 0 };
   }
   const nextDurability = Math.max(1, inv.stickDurability) - 1;
   if (nextDurability <= 0) {
@@ -155,6 +155,7 @@ export function ensureCompanionNuggetGuarantee(inv) {
 }
 
 export function computePlayerAttackDamage(inv, source = 'stick') {
+  if (source === 'stick' && inv.sticks <= 0 && !inv.diamondActive) return 0;
   const base =
     source === 'dog'
       ? GAME_CONSTANTS.DOG_BITE_DAMAGE
