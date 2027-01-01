@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'roque-quest-web-';
-const CACHE_NAME = 'roque-quest-web-v19';
+const CACHE_NAME = 'roque-quest-web-v20';
 const ASSETS = [
   './',
   './index.html',

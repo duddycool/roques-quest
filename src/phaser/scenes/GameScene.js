@@ -90,6 +90,9 @@ export class GameScene extends Phaser.Scene {
     this.checkpoint = { x: L.spawn.x, y: L.spawn.y, reached: false };
     this.dadTalked = false;
     this.companionRecruited = false;
+    this.recruitingType = null;
+    this.recruitAnimationPlaying = false;
+    this.recruitGift = null;
     this.invulnMs = 0;
     this.coyoteMs = 0;
     this.jumpBufferMs = 0;
@@ -197,8 +200,9 @@ export class GameScene extends Phaser.Scene {
         .sprite(cp.x, py, cp.type)
         .setOrigin(0.5, 1)
         .setDepth(8)
+        .setFlipX(true)
         .play(isParrot ? 'parrot-fly' : `${cp.type}-idle`);
-      this.companionPickupTag = this.add.text(cp.x, py - (isParrot ? 42 : 44), '1 NUGGET (X/A)', {
+      this.companionPickupTag = this.add.text(cp.x, py - (isParrot ? 42 : 44), '1 NUGGET', {
         fontFamily: '"Courier New", monospace',
         fontSize: '7px',
         fontStyle: 'bold',
@@ -277,7 +281,7 @@ export class GameScene extends Phaser.Scene {
 
     // Pause button handler on HTML shell if present
     this._onExternalPause = () => {
-      if (!this.introPlaying && !this.activeDialogue && !this.levelComplete) {
+      if (!this.introPlaying && !this.recruitAnimationPlaying && !this.activeDialogue && !this.levelComplete) {
         this.togglePauseMenu();
       }
     };
@@ -309,6 +313,8 @@ export class GameScene extends Phaser.Scene {
       objective: this.levelData.subtitle,
       dialogueOpen: Boolean(this.activeDialogue),
       introPlaying: this.introPlaying,
+      recruitAnimationPlaying: this.recruitAnimationPlaying,
+      recruitingType: this.recruitingType,
       paused: this.pausedMenu,
       deathCount: this.deathCount,
     });
@@ -682,7 +688,7 @@ export class GameScene extends Phaser.Scene {
       strokeThickness: 2,
     }).setOrigin(0.5).setVisible(Boolean(this.rq.platform?.isUpdateReady?.()));
     this.pauseUpdateBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-      this.rq.platform?.applyUpdateAndReload?.('19');
+      this.rq.platform?.applyUpdateAndReload?.('20');
     });
     this.pauseContainer.add([dim, box, title, ...this.pauseItems, verText, this.pauseUpdateBtn]);
   }
@@ -702,7 +708,19 @@ export class GameScene extends Phaser.Scene {
       this.physics.world.resume();
       return;
     }
-    this.activeDialogue = this.dialogueQueue.shift();
+    const line = this.dialogueQueue.shift();
+    if (line.action === 'feedCompanion') {
+      this.activeDialogue = null;
+      this.dialogueBox.setVisible(false);
+      this.animateCompanionGift();
+      return;
+    }
+    if (line.action === 'joinCompanion') {
+      this.finishCompanionRecruitment();
+      this.showNextDialogue();
+      return;
+    }
+    this.activeDialogue = line;
     if (this.activeDialogue.revealRoque) {
       this.player.setVisible(true);
       this.playerShadow.setVisible(true);
@@ -796,7 +814,7 @@ export class GameScene extends Phaser.Scene {
     input.update();
 
     if (this.levelComplete) return;
-    if (this.introPlaying) {
+    if (this.introPlaying || this.recruitAnimationPlaying) {
       this.updateHud();
       return;
     }
@@ -1240,6 +1258,123 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  beginCompanionRecruitment(cp) {
+    if (this.recruitingType || this.companionRecruited || !this.companionPickupSprite) return;
+    const guarantee = ensureCompanionNuggetGuarantee(this.inv);
+    this.inv = guarantee.inv;
+    if (this.inv.nuggets < 1) return;
+
+    const names = { dog: 'PERRO', cat: 'GATO', parrot: 'PERICO' };
+    const tutorials = {
+      dog: 'X: monta o baja. Y: mordida. B: salta más alto.',
+      cat: 'X: rasguño a distancia y recoge objetos altos.',
+      parrot: 'Mantén X: vuela por poco tiempo. Y: picotazo en vuelo.',
+    };
+    this.recruitingType = cp.type;
+    this.companionPickupTag.setVisible(false);
+    const animal = this.companionPickupSprite;
+    const fromLeft = this.player.x <= animal.x;
+    animal.setFlipX(fromLeft);
+    this.facing = fromLeft ? 1 : -1;
+    this.player.setFlipX(!fromLeft);
+    this.player.setVelocity(0, 0);
+    this.attackAnimMs = 0;
+    const mounted = this.companions.dogMounted;
+    const tex = mounted ? (this.inv.diamondActive ? 'roque_diamond_dog' : 'roque_dog')
+      : (this.inv.diamondActive ? 'roque_diamond' : 'roque');
+    this.player.play(tex + '-idle', true);
+    const name = names[cp.type];
+
+    this.enqueueDialogue([
+      { speaker: name, text: 'Hola, Roque, ¿qué traes ahí?' },
+      { speaker: 'ROQUE', text: 'Son unos nuggets, ¿quieres uno?' },
+      { speaker: name, text: '¡Sí!' },
+      { action: 'feedCompanion' },
+      { speaker: name, text: '¡Voy a ayudarte a pelear contra los monstruos!' },
+      { action: 'joinCompanion' },
+      { speaker: 'COMPAÑERO', text: '¡El ' + name.toLowerCase() + ' se ha unido!' },
+      { speaker: name, text: tutorials[cp.type] },
+    ]);
+  }
+
+  animateCompanionGift() {
+    const animal = this.companionPickupSprite;
+    const type = this.recruitingType;
+    // Reserve exactly one gift; no attack, healing or extra spending during animation.
+    const paid = spendNugget(this.inv, 1);
+    if (!animal || !type || !paid.ok) {
+      this.dialogueQueue.length = 0;
+      this.recruitingType = null;
+      this.companionPickupTag?.setVisible(true);
+      this.showNextDialogue();
+      return;
+    }
+    this.inv = paid.inv;
+    this.recruitAnimationPlaying = true;
+    this.timer = setPauseDialogue(this.timer, true);
+    this.physics.world.pause();
+
+    const dx = this.player.x <= animal.x ? 1 : -1;
+    const handX = this.player.x + dx * 12;
+    const handY = this.player.y - 8;
+    const mouthX = animal.x - dx * (type === 'parrot' ? 8 : 12);
+    const mouthY = animal.y - (type === 'dog' ? 25 : type === 'cat' ? 24 : 26);
+    const gift = this.add.image(handX, handY, 'nugget').setDepth(60).setDisplaySize(15, 13);
+    this.recruitGift = gift;
+    const arc = { progress: 0 };
+    const originalAngle = animal.angle;
+    const originalScaleX = animal.scaleX;
+    const originalScaleY = animal.scaleY;
+    this.tweens.add({
+      targets: arc, progress: 1, delay: 190, duration: 630, ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        const k = arc.progress;
+        gift.setPosition(Phaser.Math.Linear(handX, mouthX, k),
+          Phaser.Math.Linear(handY, mouthY, k) - Math.sin(k * Math.PI) * 14);
+      },
+      onComplete: () => {
+        // Mouth/peck or nod plus crumbs and a shrinking nugget visibly communicate eating.
+        if (type === 'dog') animal.play('dog-bite', true);
+        else if (type === 'parrot') animal.play('parrot-peck', true);
+        this.tweens.add({
+          targets: animal, angle: originalAngle + dx * 4,
+          duration: 95, yoyo: true, repeat: 2,
+        });
+        for (let i = 0; i < 4; i += 1) {
+          const crumb = this.add.rectangle(mouthX, mouthY, 2, 2, i % 2 ? 0xffc35c : 0xe7a13e).setDepth(61);
+          this.tweens.add({ targets: crumb, x: mouthX + dx * (4 + i * 2),
+            y: mouthY - 11 + i * 5, alpha: 0, duration: 320, onComplete: () => crumb.destroy() });
+        }
+        this.tweens.add({ targets: gift, scaleX: 0, scaleY: 0, alpha: 0,
+          duration: 320, onComplete: () => { gift.destroy(); this.recruitGift = null; } });
+        this.rq.sfx.pickup();
+        this.time.delayedCall(620, () => {
+          animal.setAngle(originalAngle).setScale(originalScaleX, originalScaleY);
+          animal.play(type === 'parrot' ? 'parrot-fly' : type + '-idle', true);
+          this.recruitAnimationPlaying = false;
+          this.showNextDialogue();
+        });
+      },
+    });
+  }
+
+  finishCompanionRecruitment() {
+    const type = this.recruitingType;
+    const animal = this.companionPickupSprite;
+    if (!type || !animal || this.companionRecruited) return;
+    this.companionRecruited = true;
+    this.companions = unlockCompanion(this.companions, type);
+    const follower = type === 'dog' ? this.dogSprite : type === 'cat' ? this.catSprite : this.parrotSprite;
+    follower.setPosition(animal.x, animal.y).setOrigin(0.5, 1).setFlipX(animal.flipX);
+    this.syncCompanionVisibility();
+    animal.destroy();
+    this.companionPickupSprite = null;
+    this.companionPickupTag.destroy();
+    if (this.companionPickupShadow) this.companionPickupShadow.destroy();
+    this.recruitingType = null;
+    this.rq.sfx.checkpoint();
+  }
+
   updateWorldInteractions() {
     const L = this.levelData;
 
@@ -1263,30 +1398,13 @@ export class GameScene extends Phaser.Scene {
       ]);
     }
 
-    // Companion recruitment (dog / cat / parrot)
-    if (L.companionPickup && !this.companionRecruited && this.companionPickupSprite) {
+    // Companion recruitment: a short conversation, a visible gift, then the lesson.
+    if (L.companionPickup && !this.companionRecruited && !this.recruitingType && this.companionPickupSprite) {
       const cp = L.companionPickup;
-      if (Math.abs(this.player.x - cp.x) < 42) {
-        // Guarantee 1 nugget if arriving with 0 (within 20 cap)
-        const g = ensureCompanionNuggetGuarantee(this.inv);
-        this.inv = g.inv;
-        const paid = spendNugget(this.inv, 1);
-        if (paid.ok) {
-          this.inv = paid.inv;
-          this.companionRecruited = true;
-          this.companions = unlockCompanion(this.companions, cp.type);
-          this.syncCompanionVisibility();
-          this.companionPickupSprite.destroy();
-          this.companionPickupTag.destroy();
-          if (this.companionPickupShadow) this.companionPickupShadow.destroy();
-          this.rq.sfx.checkpoint();
-          const labels = {
-            dog: '¡Perro unido! X para montar/desmontar.',
-            cat: '¡Gato unido! X para rasguño y objetos altos.',
-            parrot: '¡Perico unido! Mantén X para volar.',
-          };
-          this.enqueueDialogue([{ speaker: 'COMPAÑERO', text: labels[cp.type] }]);
-        }
+      const ground = this.getSurfaceYAt(L, cp.x);
+      if (Math.abs(this.player.x - cp.x) < 42 && Math.abs(this.player.body.bottom - ground) < 48) {
+        this.beginCompanionRecruitment(cp);
+        if (this.recruitingType) return;
       }
     }
 

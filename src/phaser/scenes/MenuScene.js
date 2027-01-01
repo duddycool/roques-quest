@@ -185,7 +185,7 @@ export class MenuScene extends Phaser.Scene {
       if (this.rq.platform?.isUpdateReady?.()) {
         const upBtn = this.makeBox(108, 256, 114, 18, 0x1a3f5c, 0x52efff, 0.94);
         upBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-          this.rq.platform.applyUpdateAndReload('19');
+          this.rq.platform.applyUpdateAndReload('20');
         });
         this.makeText(108, 256, '↻ ACTUALIZAR', 7.5, '#ffffff');
       }
