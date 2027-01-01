@@ -1365,7 +1365,9 @@ export class GameScene extends Phaser.Scene {
     this.companionRecruited = true;
     this.companions = unlockCompanion(this.companions, type);
     const follower = type === 'dog' ? this.dogSprite : type === 'cat' ? this.catSprite : this.parrotSprite;
-    follower.setPosition(animal.x, animal.y).setOrigin(0.5, 1).setFlipX(animal.flipX);
+    // Ground companions use feet-as-origin; flying parrot retains its centered origin for grip alignment.
+    follower.setPosition(animal.x, type === 'parrot' ? animal.y - animal.displayHeight / 2 : animal.y)
+      .setOrigin(0.5, type === 'parrot' ? 0.5 : 1).setFlipX(animal.flipX);
     this.syncCompanionVisibility();
     animal.destroy();
     this.companionPickupSprite = null;
