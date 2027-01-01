@@ -1,0 +1,69 @@
+name: Desktop V20 native builds
+on:
+  push:
+    branches: ["desktop/v20"]
+    paths: ["desktop/**", ".github/workflows/desktop-v20.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-v20-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/desktop/v20'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+            bundles: nsis,msi
+          - os: ubuntu-22.04
+            name: linux-x64
+            bundles: appimage,deb
+          - os: macos-15
+            name: macos-arm64
+            bundles: dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2
+      - name: Prepare Rust
+        run: rustup update stable --no-self-update
+      - name: Prepare frontend
+        run: python desktop/scripts/prepare_frontend.py
+      - name: Verify game resources
+        working-directory: desktop
+        run: python -m unittest discover -s tests -v
+      - name: Generate native icons
+        working-directory: desktop
+        run: npx --yes --package @tauri-apps/cli@2 tauri icon frontend/assets/ui/icon-roque-512.png
+      - name: Build installers
+        working-directory: desktop
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: npx --yes --package @tauri-apps/cli@2 tauri build --bundles "${{ matrix.bundles }}" -- --locked
+      - name: Upload verified build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: roques-quest-v20-${{ matrix.name }}
+          path: |
+            desktop/src-tauri/target/release/bundle/**/*.exe
+            desktop/src-tauri/target/release/bundle/**/*.msi
+            desktop/src-tauri/target/release/bundle/**/*.deb
+            desktop/src-tauri/target/release/bundle/**/*.AppImage
+            desktop/src-tauri/target/release/bundle/**/*.dmg
+          if-no-files-found: error
+          retention-days: 14

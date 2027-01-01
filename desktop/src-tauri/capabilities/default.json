@@ -1,0 +1,1 @@
+{"identifier":"main-local","description":"Solo la ventana local del juego, sin acceso a shell/red/archivos generales","windows":["main"],"permissions":["core:default"]}

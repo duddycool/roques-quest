@@ -1,0 +1,8 @@
+src-tauri/target/
+.toolchain/
+build/
+*.log
+frontend/
+node_modules/
+__pycache__/
+src-tauri/icons/
