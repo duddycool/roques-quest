@@ -268,3 +268,7 @@ body {
     top: 42px;
   }
 }
+
+/* In menus the same control layout stays visible at compact size, leaving the central buttons tappable. */
+#touch-controls.menu-controls .dpad { transform: scale(.75); transform-origin: bottom left; }
+#touch-controls.menu-controls .abxy { transform: scale(.75); transform-origin: bottom right; }

@@ -18,10 +18,18 @@ export class VictoryScene extends Phaser.Scene {
 
   create() {
     this.rq = this.game.registry.get('rq');
+    this.rq.input.clearAll();
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('rq-scene-change'));
+    this.rq.input.update();
+    this.awaitConfirmRelease = this.rq.input.down('a') || this.rq.input.down('b');
+    this.transitioning = false;
     if (typeof document !== 'undefined') {
       const tc = document.getElementById('touch-controls');
       const pb = document.getElementById('pause-btn');
-      if (tc) tc.style.display = 'none';
+      if (tc) {
+        tc.style.display = '';
+        tc.classList.add('menu-controls');
+      }
       if (pb) pb.style.display = 'none';
     }
     this.rq.sfx.playMusic('victory');
@@ -72,45 +80,75 @@ export class VictoryScene extends Phaser.Scene {
       ? ['REPETIR FINAL', 'MENÚ PRINCIPAL']
       : ['SIGUIENTE NIVEL', 'REPETIR NIVEL', 'MENÚ PRINCIPAL'];
 
-    this.items = this.labels.map((lbl, i) =>
-      this.add.text(w / 2, 150 + i * 22, lbl, {
+    this.optionBoxes = [];
+    this.items = this.labels.map((lbl, i) => {
+      const y = 146 + i * 26;
+      const box = this.add.rectangle(w / 2, y, 244, 23, 0x271f42, 0.96)
+        .setStrokeStyle(1.5, 0xf4c95d)
+        .setInteractive({ useHandCursor: true });
+      box.on('pointerover', () => {
+        if (this.cursor !== i) {
+          this.cursor = i;
+          this.rq.sfx.uiMove();
+          this.refresh();
+        }
+      }).on('pointerup', () => this.activateOption(i));
+      this.optionBoxes.push(box);
+      return this.add.text(w / 2, y, lbl, {
         fontFamily: '"Courier New", monospace',
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#fff8e7',
-      }).setOrigin(0.5)
-    );
+      }).setOrigin(0.5);
+    });
+    this.add.text(w / 2, 222, '↑ ↓  •  A: SELECCIONAR  •  TOCAR OPCIÓN', {
+      fontFamily: '"Courier New", monospace', fontSize: '7px', color: '#b8e0ff',
+    }).setOrigin(0.5);
     this.refresh();
   }
 
   refresh() {
     this.items.forEach((t, i) => {
       t.setText(i === this.cursor ? `► ${this.labels[i]}` : this.labels[i]);
-      t.setColor(i === this.cursor ? '#3ee6ff' : '#fff8e7');
+      t.setColor(i === this.cursor ? '#ffffff' : '#fff8e7');
+      this.optionBoxes[i].setFillStyle(i === this.cursor ? 0x1e9b90 : 0x271f42, 0.96)
+        .setStrokeStyle(1.5, i === this.cursor ? 0x90f1ff : 0xf4c95d);
     });
   }
 
   update() {
     const input = this.rq.input;
     input.update();
-    if (input.pressed('up')) {
+    if (this.transitioning) return;
+    if (this.awaitConfirmRelease) {
+      if (!input.down('a') && !input.down('b')) this.awaitConfirmRelease = false;
+    }
+    if (input.pressed('up') || input.pressed('left')) {
       this.cursor = (this.cursor + this.labels.length - 1) % this.labels.length;
       this.rq.sfx.uiMove();
       this.refresh();
-    } else if (input.pressed('down')) {
+    } else if (input.pressed('down') || input.pressed('right')) {
       this.cursor = (this.cursor + 1) % this.labels.length;
       this.rq.sfx.uiMove();
       this.refresh();
-    } else if (input.pressed('a') || input.pressed('b')) {
-      this.rq.sfx.uiSelect();
-      if (this.info.isFinal) {
-        if (this.cursor === 0) this.scene.start('GameScene', { levelId: 6 });
-        else this.scene.start('MenuScene');
-      } else {
-        if (this.cursor === 0) this.scene.start('GameScene', { levelId: this.info.levelId + 1 });
-        else if (this.cursor === 1) this.scene.start('GameScene', { levelId: this.info.levelId });
-        else this.scene.start('MenuScene');
-      }
+    } else if (!this.awaitConfirmRelease && (input.pressed('a') || input.pressed('b'))) {
+      this.activateOption(this.cursor);
+    }
+  }
+
+  activateOption(index) {
+    if (this.transitioning) return;
+    this.transitioning = true;
+    this.cursor = index;
+    this.rq.sfx.unlock();
+    this.rq.sfx.uiSelect();
+    if (this.info.isFinal) {
+      if (index === 0) this.scene.start('GameScene', { levelId: 6 });
+      else this.scene.start('MenuScene');
+    } else {
+      if (index === 0) this.scene.start('GameScene', { levelId: this.info.levelId + 1 });
+      else if (index === 1) this.scene.start('GameScene', { levelId: this.info.levelId });
+      else this.scene.start('MenuScene');
     }
   }
 }

@@ -14,7 +14,10 @@ export class MenuScene extends Phaser.Scene {
     if (typeof document === 'undefined') return;
     const tc = document.getElementById('touch-controls');
     const pb = document.getElementById('pause-btn');
-    if (tc) tc.style.display = visible ? '' : 'none';
+    if (tc) {
+      tc.style.display = '';
+      tc.classList.add('menu-controls');
+    }
     if (pb) pb.style.display = visible ? '' : 'none';
   }
 
@@ -182,7 +185,7 @@ export class MenuScene extends Phaser.Scene {
       if (this.rq.platform?.isUpdateReady?.()) {
         const upBtn = this.makeBox(108, 256, 114, 18, 0x1a3f5c, 0x52efff, 0.94);
         upBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-          this.rq.platform.applyUpdateAndReload('17');
+          this.rq.platform.applyUpdateAndReload('18');
         });
         this.makeText(108, 256, '↻ ACTUALIZAR', 7.5, '#ffffff');
       }

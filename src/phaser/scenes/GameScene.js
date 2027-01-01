@@ -59,7 +59,10 @@ export class GameScene extends Phaser.Scene {
     if (typeof document !== 'undefined') {
       const tc = document.getElementById('touch-controls');
       const pb = document.getElementById('pause-btn');
-      if (tc) tc.style.display = '';
+      if (tc) {
+        tc.style.display = '';
+        tc.classList.remove('menu-controls');
+      }
       if (pb) pb.style.display = '';
     }
     const L = this.levelData;
@@ -679,7 +682,7 @@ export class GameScene extends Phaser.Scene {
       strokeThickness: 2,
     }).setOrigin(0.5).setVisible(Boolean(this.rq.platform?.isUpdateReady?.()));
     this.pauseUpdateBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-      this.rq.platform?.applyUpdateAndReload?.('17');
+      this.rq.platform?.applyUpdateAndReload?.('18');
     });
     this.pauseContainer.add([dim, box, title, ...this.pauseItems, verText, this.pauseUpdateBtn]);
   }
