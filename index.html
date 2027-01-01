@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#161438" />
+    <meta name="description" content="ROQUE'S QUEST — Aventura de plataformas 16-bit en Phaser." />
+    <title>ROQUE'S QUEST</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./assets/ui/icon-192.png" />
+    <link rel="stylesheet" href="./styles.css?v=16" />
+  </head>
+  <body>
+    <main id="app-shell">
+      <div id="game-root" aria-label="ROQUE'S QUEST"></div>
+
+      <button id="pause-btn" type="button" aria-label="Pausa">❚❚</button>
+
+      <!-- Multitouch translucent SNES controls matching Roque-Quest-controles-Android.png -->
+      <div id="touch-controls" aria-hidden="false">
+        <div class="dpad" id="dpad-zone" role="group" aria-label="D-pad">
+          <button class="dpad-btn dpad-up" data-rq-btn="up" type="button" aria-label="Arriba"><span class="btn-cap">▲</span></button>
+          <button class="dpad-btn dpad-left" data-rq-btn="left" type="button" aria-label="Izquierda"><span class="btn-cap">◀</span></button>
+          <div class="dpad-center" aria-hidden="true"></div>
+          <button class="dpad-btn dpad-right" data-rq-btn="right" type="button" aria-label="Derecha"><span class="btn-cap">▶</span></button>
+          <button class="dpad-btn dpad-down" data-rq-btn="down" type="button" aria-label="Abajo"><span class="btn-cap">▼</span></button>
+        </div>
+
+        <div class="abxy" id="abxy-zone" role="group" aria-label="Botones ABXY">
+          <button class="abxy-btn btn-x" data-rq-btn="x" type="button" aria-label="X Compañero"><span class="btn-cap">X</span></button>
+          <button class="abxy-btn btn-y" data-rq-btn="y" type="button" aria-label="Y Atacar / Correr"><span class="btn-cap">Y</span></button>
+          <button class="abxy-btn btn-a" data-rq-btn="a" type="button" aria-label="A Nugget / Avanzar"><span class="btn-cap">A</span></button>
+          <button class="abxy-btn btn-b" data-rq-btn="b" type="button" aria-label="B Saltar"><span class="btn-cap">B</span></button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Local vendored official Phaser 3.90.0 (no runtime CDN) -->
+    <script src="./vendor/phaser/phaser.min.js"></script>
+    <script type="module" src="./src/main.js?v=16"></script>
+  </body>
+</html>
