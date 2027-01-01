@@ -26,6 +26,9 @@ jobs:
           cp index.html styles.css manifest.webmanifest sw.js dist/
           cp -R src/. dist/src/
           cp assets/audio/AUDIO_MANIFEST.md dist/assets/audio/
+          cp assets/ui/icon-roque-*.png dist/assets/ui/
+          test -s dist/assets/ui/icon-roque-192.png
+          test -s dist/assets/ui/icon-roque-512.png
           touch dist/.nojekyll
           test -s dist/index.html
           test -s dist/assets/sprites/roque_dog.png

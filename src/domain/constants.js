@@ -1,5 +1,5 @@
 export const GAME_CONSTANTS = Object.freeze({
-  BUILD_VERSION: 'V18',
+  BUILD_VERSION: 'V19',
   MAX_HEARTS: 3,
   MAX_STICKS: 5,
   STICK_DURABILITY: 5,

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'roque-quest-web-';
-const CACHE_NAME = 'roque-quest-web-v18';
+const CACHE_NAME = 'roque-quest-web-v19';
 const ASSETS = [
   './',
   './index.html',
@@ -56,8 +56,8 @@ const ASSETS = [
   './assets/ui/heart_full.png',
   './assets/ui/heart_empty.png',
   './assets/ui/heart_diamond.png',
-  './assets/ui/icon-192.png',
-  './assets/ui/icon-512.png',
+  './assets/ui/icon-roque-192.png',
+  './assets/ui/icon-roque-512.png',
   './assets/tiles/tiles_village.png',
   './assets/tiles/tiles_forest.png',
   './assets/tiles/tiles_mountain.png',
