@@ -155,6 +155,7 @@ export function ensureCompanionNuggetGuarantee(inv) {
 }
 
 export function computePlayerAttackDamage(inv, source = 'stick') {
+  if(source==='parrot') return 0;
   if (source === 'stick' && inv.sticks <= 0 && !inv.diamondActive) return 0;
   const base =
     source === 'dog'

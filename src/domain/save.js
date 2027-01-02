@@ -1,7 +1,7 @@
 import { DEFAULT_KEY_MAP, DEFAULT_GAMEPAD_MAP } from './controls.js';
 import { GAME_CONSTANTS } from './constants.js';
 
-export const SAVE_KEY = 'roque_quest_web_save_v1';
+export const SAVE_KEY = 'roque_quest_web_v21_save_v1';
 
 export function createDefaultSave() {
   return {
@@ -11,6 +11,8 @@ export function createDefaultSave() {
     companionsUnlocked: [],
     recordsNormal: {},
     recordsAssisted: {},
+    scoresNormal: {},
+    scoresAssisted: {},
     chestsNormal: {},
     chestsAssisted: {},
     muted: false,
@@ -39,6 +41,8 @@ export function normalizeSave(raw) {
       ? raw.companionsUnlocked.filter((c) => GAME_CONSTANTS.COMPANION_ORDER.includes(c))
       : [],
     recordsNormal: raw.recordsNormal && typeof raw.recordsNormal === 'object' ? { ...raw.recordsNormal } : {},
+    scoresNormal: raw.scoresNormal && typeof raw.scoresNormal === 'object' ? {...raw.scoresNormal}: {},
+    scoresAssisted: raw.scoresAssisted && typeof raw.scoresAssisted === 'object' ? {...raw.scoresAssisted}: {},
     recordsAssisted: raw.recordsAssisted && typeof raw.recordsAssisted === 'object' ? { ...raw.recordsAssisted } : {},
     chestsNormal: raw.chestsNormal && typeof raw.chestsNormal === 'object' ? { ...raw.chestsNormal } : {},
     chestsAssisted: raw.chestsAssisted && typeof raw.chestsAssisted === 'object' ? { ...raw.chestsAssisted } : {},
@@ -53,7 +57,7 @@ export function normalizeSave(raw) {
   };
 }
 
-export function recordLevelCompletion(save, levelId, elapsedMs, assisted = false, unlockedCompanion = null, chestsOpened = 0) {
+export function recordLevelCompletion(save, levelId, elapsedMs, assisted = false, unlockedCompanion = null, chestsOpened = 0, score = 0) {
   const next = normalizeSave(save);
   if (!next.completedLevels.includes(levelId)) {
     next.completedLevels.push(levelId);
@@ -75,7 +79,11 @@ export function recordLevelCompletion(save, levelId, elapsedMs, assisted = false
   }
   const prevChests = Number(next[chestBucket][levelId]) || 0;
   next[chestBucket][levelId] = Math.max(prevChests, Math.min(GAME_CONSTANTS.OPTIONAL_CHESTS_PER_LEVEL, chestsOpened));
-  return { save: next, isNewRecord };
+  const scoreBucket=assisted?'scoresAssisted':'scoresNormal';
+  const prevScore=Number(next[scoreBucket][levelId])||0;
+  const isNewScore=score>prevScore;
+  next[scoreBucket][levelId]=Math.max(prevScore, Math.max(0,Math.floor(score)));
+  return { save: next, isNewRecord, isNewScore };
 }
 
 export function getBestRecordMs(save, levelId, assisted = false) {
@@ -83,3 +91,5 @@ export function getBestRecordMs(save, levelId, assisted = false) {
   const val = bucket?.[levelId];
   return typeof val === 'number' ? val : null;
 }
+
+export function getBestScore(save,id,assisted=false){return Number(save[assisted?'scoresAssisted':'scoresNormal']?.[id])||0;}

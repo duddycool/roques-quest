@@ -23,6 +23,7 @@ export class BootScene extends Phaser.Scene {
       barFill.width = Math.max(2, 192 * p);
     });
 
+    for(const [kind,n] of [['open',5],['end',4]])for(let i=1;i<=n;i++){this.load.image(kind+'-'+i,'./assets/story/'+kind+'-'+i+'.png');this.load.image(kind+'-'+i+'-paper','./assets/story/'+kind+'-'+i+'-paper.png');}
     // Spritesheets
     this.load.spritesheet('roque', './assets/sprites/roque.png', { frameWidth: 48, frameHeight: 48 });
     this.load.spritesheet('roque_diamond', './assets/sprites/roque_diamond.png', { frameWidth: 48, frameHeight: 48 });
@@ -41,7 +42,7 @@ export class BootScene extends Phaser.Scene {
     // Props
     [
       'crate', 'crate_broken', 'chest_closed', 'chest_open', 'nugget', 'stick',
-      'diamond_sword', 'checkpoint_off', 'checkpoint_on', 'goal_gate',
+      'checkpoint_off', 'checkpoint_on', 'goal_gate',
       'basket_empty', 'basket_full',
       'deco_house', 'deco_sakura', 'deco_pine', 'deco_crystal',
     ].forEach((name) => {
@@ -55,13 +56,19 @@ export class BootScene extends Phaser.Scene {
 
     // Tilesets & Parallax Backgrounds
     ['village', 'forest', 'mountain', 'canopy', 'cave', 'castle'].forEach((theme) => {
-      this.load.spritesheet(`tiles_${theme}`, `./assets/tiles/tiles_${theme}.png`, {
+      this.load.spritesheet(`tiles_${theme}`, `./assets/v21/tiles_${theme}.png`, {
         frameWidth: 32,
         frameHeight: 32,
       });
       this.load.image(`bg_${theme}`, `./assets/bg/bg_${theme}.png`);
     });
-    this.load.image('title_arcade_v3', './assets/bg/title_arcade_v3.png');
+    this.load.image('title_arcade_v3', './assets/v21/title_arcade_v21.png');
+    const sheets={ogre_green:[44,44],ogre_purple:[44,44],ogre_red:[44,44],crocon_green:[48,40],crocon_purple:[48,40],crocon_red:[48,40],alasombra_green:[44,40],alasombra_purple:[44,40],alasombra_red:[44,40],rojil_green:[44,36],rojil_purple:[44,36],rojil_red:[44,36],iron:[48,48],king:[144,136]};
+    ['npc_abuela','npc_abuelo_moreno','npc_mujer_morena','npc_hombre','npc_nina','npc_nino'].forEach(n=>sheets[n]=[48,48]);
+    for(const [key,[frameWidth,frameHeight]] of Object.entries(sheets)){
+      this.load.spritesheet(key,`./assets/v21/${key}.png`,{frameWidth,frameHeight});
+    }
+    ['sakura_joven','sakura_tall','sakura_grande','pine_tall','pine_short','pine_wide','tabachin','maple','bridge','sign','log','mount_rock','crystal','castle_wall','castle_balcony','canopy_branch','diamond_sword','sword_idle','sword_jump','sword_attack','sword_mount','fx_slash','fx_diamond','fx_crate','fx_crumb','fx_hurt','fx_warn','fx_dust','fx_wave'].forEach(key=>this.load.image(key,`./assets/v21/${key}.png`));
   }
 
   create() {
@@ -119,8 +126,22 @@ export class BootScene extends Phaser.Scene {
       mk(`${e}-attack`, e, [3], 8, 0);
     });
 
-    mk('boss-idle', 'boss_king', [0, 1], 4);
-    mk('boss-slam', 'boss_king', [1, 2], 7);
-    mk('boss-hurt', 'boss_king', [3], 8, 0);
+    const types=['ogre_green','ogre_purple','ogre_red','crocon_green','crocon_purple','crocon_red','alasombra_green','alasombra_purple','alasombra_red','rojil_green','rojil_purple','rojil_red','iron'];
+    for(const key of types){
+      const lizard=key.startsWith('rojil');
+      mk(key+'-walk',key,[0,1,2],8);
+      mk(key+'-warn',key,[lizard?8:3],1,0);
+      mk(key+'-attack',key,lizard?[9]:[4],8,0);
+      mk(key+'-recover',key,[lizard?10:5],1,0);
+      mk(key+'-hurt',key,[6],8,0);
+      mk(key+'-defeat',key,[7],8,0);
+    }
+    ['npc_abuela','npc_abuelo_moreno','npc_mujer_morena','npc_hombre','npc_nina','npc_nino'].forEach(key=>{
+      mk(key+'-sad',key,[0],1,0);mk(key+'-talk',key,[0,1],3);mk(key+'-happy',key,[2],1,0);
+    });
+    mk('boss-idle','king',[0,1,2],5);mk('boss-warn','king',[3],1,0);
+    mk('boss-slam','king',[4,5,6],8,0);mk('boss-charge','king',[9],8,0);
+    mk('boss-wave','king',[10],8,0);mk('boss-recover','king',[7],1,0);
+    mk('boss-hurt','king',[8],8,0);mk('boss-defeat','king',[11],1,0);
   }
 }

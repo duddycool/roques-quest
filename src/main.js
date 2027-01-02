@@ -6,6 +6,7 @@ import { SfxPlayer } from './phaser/audio/sfx.js';
 import { BootScene } from './phaser/scenes/BootScene.js';
 import { MenuScene } from './phaser/scenes/MenuScene.js';
 import { GameScene } from './phaser/scenes/GameScene.js';
+import { StorybookScene } from './phaser/scenes/StorybookScene.js';
 import { VictoryScene } from './phaser/scenes/VictoryScene.js';
 
 const platform = createPlatformAdapter();
@@ -36,7 +37,7 @@ const config = {
       debug: false,
     },
   },
-  scene: [BootScene, MenuScene, GameScene, VictoryScene],
+  scene: [BootScene, MenuScene, GameScene, VictoryScene, StorybookScene],
 };
 
 const game = new Phaser.Game(config);

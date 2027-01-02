@@ -39,11 +39,11 @@ export class VictoryScene extends Phaser.Scene {
 
     this.add.image(w / 2, h / 2, this.info.isFinal ? 'bg_castle' : 'bg_village').setDisplaySize(w, h);
     this.add.rectangle(w / 2, h / 2, w, h, 0x0c0918, 0.2);
-    this.add.rectangle(w / 2, h / 2, 340, 184, 0x1b142d, 0.94).setStrokeStyle(3, 0xf4c95d);
+    this.add.rectangle(w / 2, h / 2, 360, 204, 0x1b142d, 0.94).setStrokeStyle(3, 0xf4c95d);
 
     this.add.text(
       w / 2,
-      68,
+      56,
       this.info.isFinal ? '¡BANQUETE RECUPERADO!' : '¡NIVEL COMPLETADO!',
       {
         fontFamily: '"Courier New", monospace',
@@ -55,7 +55,7 @@ export class VictoryScene extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    this.add.text(w / 2, 94, this.info.levelName, {
+    this.add.text(w / 2, 80, this.info.levelName, {
       fontFamily: '"Courier New", monospace',
       fontSize: '11px',
       color: '#90f1ff',
@@ -66,23 +66,24 @@ export class VictoryScene extends Phaser.Scene {
     const chTxt = `  •  COFRES ${this.info.chestsOpened ?? 0}/3`;
     this.add.text(
       w / 2,
-      118,
+      101,
       `TIEMPO ${formatTimeMMSS(this.info.elapsedMs)} (${modeTxt})${chTxt}${recTag}`,
       {
         fontFamily: '"Courier New", monospace',
-        fontSize: '9.5px',
+        fontSize: '8px',
         fontStyle: 'bold',
         color: '#fff8e7',
       }
     ).setOrigin(0.5);
 
+    this.add.text(w/2,124,'PUNTOS '+String(this.info.points||0).padStart(6,'0')+(this.info.isNewScore?' • ¡NUEVO RÉCORD!':''),{fontFamily:'Courier New',fontSize:'10px',fontStyle:'bold',color:'#ffd166'}).setOrigin(.5);
     this.labels = this.info.isFinal
       ? ['REPETIR FINAL', 'MENÚ PRINCIPAL']
       : ['SIGUIENTE NIVEL', 'REPETIR NIVEL', 'MENÚ PRINCIPAL'];
 
     this.optionBoxes = [];
     this.items = this.labels.map((lbl, i) => {
-      const y = 146 + i * 26;
+      const y = 151 + i * 25;
       const box = this.add.rectangle(w / 2, y, 244, 23, 0x271f42, 0.96)
         .setStrokeStyle(1.5, 0xf4c95d)
         .setInteractive({ useHandCursor: true });
@@ -101,7 +102,7 @@ export class VictoryScene extends Phaser.Scene {
         color: '#fff8e7',
       }).setOrigin(0.5);
     });
-    this.add.text(w / 2, 222, '↑ ↓  •  A: SELECCIONAR  •  TOCAR OPCIÓN', {
+    this.add.text(w / 2, 232, '↑ ↓  •  A: SELECCIONAR  •  TOCAR OPCIÓN', {
       fontFamily: '"Courier New", monospace', fontSize: '7px', color: '#b8e0ff',
     }).setOrigin(0.5);
     this.refresh();
@@ -146,7 +147,7 @@ export class VictoryScene extends Phaser.Scene {
       if (index === 0) this.scene.start('GameScene', { levelId: 6 });
       else this.scene.start('MenuScene');
     } else {
-      if (index === 0) this.scene.start('GameScene', { levelId: this.info.levelId + 1 });
+      if (index === 0) this.scene.start('GameScene', { levelId: this.info.levelId + 1, carry:this.info.carry });
       else if (index === 1) this.scene.start('GameScene', { levelId: this.info.levelId });
       else this.scene.start('MenuScene');
     }

@@ -13,6 +13,7 @@ export function createCompanionState(initialUnlocked = []) {
     dogMounted: false,
     parrotStaminaMs: GAME_CONSTANTS.PARROT_FLIGHT_MAX_MS,
     parrotFlying: false,
+    parrotExhausted: false,
     catCooldownMs: 0,
     dogCooldownMs: 0,
   };
@@ -25,6 +26,8 @@ export function unlockCompanion(state, name) {
     ...state,
     unlocked,
     selected: name,
+    dogMounted: name === "dog" && state.dogMounted,
+    parrotFlying: false,
   };
 }
 
@@ -40,6 +43,8 @@ export function cycleCompanion(state, direction = 1) {
   return {
     ...state,
     selected: nextSelected,
+    dogMounted: nextSelected === 'dog' && state.dogMounted,
+    parrotFlying: false,
     // Keep riding dog if still unlocked? Better UX: dismount only when explicitly toggling X on dog.
   };
 }
@@ -50,20 +55,16 @@ export function toggleDogMount(state) {
 }
 
 export function updateCompanionTimers(state, deltaMs, holdingParrotFly, isGrounded) {
-  let nextStamina = state.parrotStaminaMs;
-  let flying = false;
-  if (holdingParrotFly && state.unlocked.parrot && state.selected === 'parrot' && !state.dogMounted && nextStamina > 0) {
-    flying = true;
-    nextStamina = Math.max(0, nextStamina - deltaMs);
-  } else {
-    const rechargeMult = isGrounded ? 1.5 : GAME_CONSTANTS.PARROT_FLIGHT_RECHARGE_RATE;
-    nextStamina = Math.min(GAME_CONSTANTS.PARROT_FLIGHT_MAX_MS, nextStamina + deltaMs * rechargeMult);
+  let nextStamina=state.parrotStaminaMs, exhausted=Boolean(state.parrotExhausted), flying=false;
+  const eligible=holdingParrotFly && state.unlocked.parrot && state.selected==='parrot' && !state.dogMounted;
+  if(eligible && !exhausted && nextStamina>0){
+    nextStamina=Math.max(0,nextStamina-deltaMs);
+    flying=nextStamina>0;
+    if(!flying)exhausted=true;
+  } else if(!eligible && isGrounded) {
+    // Must release X and land before refilling. Full recharge clears exhaustion.
+    nextStamina=Math.min(GAME_CONSTANTS.PARROT_FLIGHT_MAX_MS,nextStamina+deltaMs*1.5);
+    if(nextStamina===GAME_CONSTANTS.PARROT_FLIGHT_MAX_MS)exhausted=false;
   }
-  return {
-    ...state,
-    parrotFlying: flying,
-    parrotStaminaMs: nextStamina,
-    catCooldownMs: Math.max(0, state.catCooldownMs - deltaMs),
-    dogCooldownMs: Math.max(0, state.dogCooldownMs - deltaMs),
-  };
+  return {...state,parrotFlying:flying,parrotExhausted:exhausted,parrotStaminaMs:nextStamina,catCooldownMs:Math.max(0,state.catCooldownMs-deltaMs),dogCooldownMs:Math.max(0,state.dogCooldownMs-deltaMs)};
 }

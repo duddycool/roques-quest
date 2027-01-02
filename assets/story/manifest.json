@@ -1,0 +1,14 @@
+{
+  "open": {
+    "source": "Apertura-V21-Cuento-Cuadrado.png",
+    "sha256": "8b0b8695a317deb23b91552005a4819f87cb2cef5dea471de536341a7f30ccac",
+    "size": 512,
+    "pages": 5
+  },
+  "end": {
+    "source": "Final-V21-Cuento-Cuadrado.png",
+    "sha256": "6c600e30d759d1fd40a25f4eab91e8f4207a557475d5ae90075b405a84309b53",
+    "size": 627,
+    "pages": 4
+  }
+}

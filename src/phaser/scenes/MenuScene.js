@@ -1,6 +1,6 @@
 import { LEVEL_METADATA, GAME_CONSTANTS } from '../../domain/constants.js';
 import { formatTimeMMSS } from '../../domain/timer.js';
-import { getBestRecordMs } from '../../domain/save.js';
+import { getBestRecordMs, getBestScore } from '../../domain/save.js';
 import { persistSaveData } from '../../adapters/storage.js';
 
 export class MenuScene extends Phaser.Scene {
@@ -181,13 +181,13 @@ export class MenuScene extends Phaser.Scene {
 
       this.makeText(btnX, 236, 'Click • D-Pad/A', 6.5, '#b8e0ff');
       // Discrete build version badge (shows the loaded version at a glance)
-      this.makeText(24, 256, GAME_CONSTANTS.BUILD_VERSION, 7, '#a8c8f0', 0, 0.5);
+      this.makeText(115, 256, `${GAME_CONSTANTS.BUILD_VERSION} · @duddycool`, 7, '#a8c8f0', 0, 0.5);
       if (this.rq.platform?.isUpdateReady?.()) {
-        const upBtn = this.makeBox(108, 256, 114, 18, 0x1a3f5c, 0x52efff, 0.94);
+        const upBtn = this.makeBox(247, 256, 114, 18, 0x1a3f5c, 0x52efff, 0.94);
         upBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-          this.rq.platform.applyUpdateAndReload('20');
+          this.rq.platform.applyUpdateAndReload('2.1');
         });
-        this.makeText(108, 256, '↻ ACTUALIZAR', 7.5, '#ffffff');
+        this.makeText(247, 256, '↻ ACTUALIZAR', 7.5, '#ffffff');
       }
     } else if (this.mode === 'levels') {
       this.makeBox(w / 2, h / 2 - 4, 420, 214, 0x161229, 0xf4c95d, 0.94);
@@ -205,9 +205,10 @@ export class MenuScene extends Phaser.Scene {
         const completed = save.completedLevels.includes(lvl.id);
 
         this.makeBox(cx, cy, 168, 40, active ? 0x1e9b90 : 0x271f42, active ? 0xffffff : (completed ? 0xffd166 : 0x6c5b8c), 0.95);
-        this.makeText(cx, cy - 8, `${lvl.id}. ${lvl.slug.toUpperCase()}`, 10, active ? '#ffffff' : '#fff8e7');
+        this.makeText(cx, cy - 13, `${lvl.id}. ${lvl.slug.toUpperCase()}`, 10, active ? '#ffffff' : '#fff8e7');
         const recTxt = `N:${norm !== null ? formatTimeMMSS(norm) : '--:--'}  A:${asst !== null ? formatTimeMMSS(asst) : '--:--'}`;
-        this.makeText(cx, cy + 8, recTxt, 8, active ? '#e0ffff' : '#b8c0ff');
+        this.makeText(cx, cy, recTxt, 7.5, active ? '#e0ffff' : '#b8c0ff');
+        this.makeText(cx,cy+11,'PTS '+getBestScore(save,lvl.id,false)+' / A '+getBestScore(save,lvl.id,true),7,'#ffd166');
       });
 
       const backActive = this.selectedIdx === 6;
@@ -235,7 +236,7 @@ export class MenuScene extends Phaser.Scene {
     this.rq.sfx.unlock();
     this.rq.sfx.uiSelect();
     if (idx === 0) {
-      this.scene.start('GameScene', { levelId: this.rq.save.unlockedLevel > 1 ? this.rq.save.unlockedLevel : 1 });
+      if(this.rq.save.unlockedLevel>1)this.scene.start('GameScene',{levelId:this.rq.save.unlockedLevel});else this.scene.start('StorybookScene',{kind:'open'});
     } else if (idx === 1) {
       this.mode = 'levels';
       this.selectedIdx = 0;
@@ -289,7 +290,7 @@ export class MenuScene extends Phaser.Scene {
           this.selectedIdx = 1;
           this.renderUi();
         } else {
-          this.scene.start('GameScene', { levelId: this.selectedIdx + 1 });
+          if(this.selectedIdx===0)this.scene.start('StorybookScene',{kind:'open'});else this.scene.start('GameScene',{levelId:this.selectedIdx+1});
         }
       }
     } else if (this.mode === 'options') {

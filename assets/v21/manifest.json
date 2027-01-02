@@ -1,0 +1,1013 @@
+{
+  "ogre_green": {
+    "file": "assets/v21/ogre_green.png",
+    "size": [
+      352,
+      44
+    ],
+    "source": [
+      {
+        "sheet": "19-Ogros-24-poses.png",
+        "sha256": "7d94e878df4bbcc65be6c8f851e372f7d86c5c6cfdf2c39fc8405a477eca29ad"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 44,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "ogre_purple": {
+    "file": "assets/v21/ogre_purple.png",
+    "size": [
+      352,
+      44
+    ],
+    "source": [
+      {
+        "sheet": "19-Ogros-24-poses.png",
+        "sha256": "7d94e878df4bbcc65be6c8f851e372f7d86c5c6cfdf2c39fc8405a477eca29ad"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 44,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "ogre_red": {
+    "file": "assets/v21/ogre_red.png",
+    "size": [
+      352,
+      44
+    ],
+    "source": [
+      {
+        "sheet": "19-Ogros-24-poses.png",
+        "sha256": "7d94e878df4bbcc65be6c8f851e372f7d86c5c6cfdf2c39fc8405a477eca29ad"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 44,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "crocon_green": {
+    "file": "assets/v21/crocon_green.png",
+    "size": [
+      384,
+      40
+    ],
+    "source": [
+      {
+        "sheet": "21-Crocon-24-poses.png",
+        "sha256": "79e77097e09140c7f1ae8f6090814f7ef421119e2455035dbac0cf6f244cd4bf"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 40,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "crocon_purple": {
+    "file": "assets/v21/crocon_purple.png",
+    "size": [
+      384,
+      40
+    ],
+    "source": [
+      {
+        "sheet": "21-Crocon-24-poses.png",
+        "sha256": "79e77097e09140c7f1ae8f6090814f7ef421119e2455035dbac0cf6f244cd4bf"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 40,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "crocon_red": {
+    "file": "assets/v21/crocon_red.png",
+    "size": [
+      384,
+      40
+    ],
+    "source": [
+      {
+        "sheet": "21-Crocon-24-poses.png",
+        "sha256": "79e77097e09140c7f1ae8f6090814f7ef421119e2455035dbac0cf6f244cd4bf"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 40,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "alasombra_green": {
+    "file": "assets/v21/alasombra_green.png",
+    "size": [
+      352,
+      40
+    ],
+    "source": [
+      {
+        "sheet": "22-Alasombra-24-poses.png",
+        "sha256": "787417aa85dfd9d39ed23cd7386e56b048995ca8ad7ccaa84a6a18a66f79fcb8"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 40,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "alasombra_purple": {
+    "file": "assets/v21/alasombra_purple.png",
+    "size": [
+      352,
+      40
+    ],
+    "source": [
+      {
+        "sheet": "22-Alasombra-24-poses.png",
+        "sha256": "787417aa85dfd9d39ed23cd7386e56b048995ca8ad7ccaa84a6a18a66f79fcb8"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 40,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "alasombra_red": {
+    "file": "assets/v21/alasombra_red.png",
+    "size": [
+      352,
+      40
+    ],
+    "source": [
+      {
+        "sheet": "22-Alasombra-24-poses.png",
+        "sha256": "787417aa85dfd9d39ed23cd7386e56b048995ca8ad7ccaa84a6a18a66f79fcb8"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 40,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "rojil_green": {
+    "file": "assets/v21/rojil_green.png",
+    "size": [
+      484,
+      36
+    ],
+    "source": [
+      {
+        "sheet": "23-Rojil-24-poses.png",
+        "sha256": "d9818785046872ef11ad3eba6c5b9c1f91760ccc3ba98401cc20611d1df3a5a9"
+      },
+      {
+        "sheet": "07-Rojil-coletazo-9-poses.png",
+        "sha256": "37c1fe7c82dcfc0ea5a76c9e7b3820001d892f1a77f4beafdb60e8f16706c44f"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 36,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat",
+      "tail_warn",
+      "tail_swing",
+      "tail_recover"
+    ]
+  },
+  "rojil_purple": {
+    "file": "assets/v21/rojil_purple.png",
+    "size": [
+      484,
+      36
+    ],
+    "source": [
+      {
+        "sheet": "23-Rojil-24-poses.png",
+        "sha256": "d9818785046872ef11ad3eba6c5b9c1f91760ccc3ba98401cc20611d1df3a5a9"
+      },
+      {
+        "sheet": "07-Rojil-coletazo-9-poses.png",
+        "sha256": "37c1fe7c82dcfc0ea5a76c9e7b3820001d892f1a77f4beafdb60e8f16706c44f"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 36,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat",
+      "tail_warn",
+      "tail_swing",
+      "tail_recover"
+    ]
+  },
+  "rojil_red": {
+    "file": "assets/v21/rojil_red.png",
+    "size": [
+      484,
+      36
+    ],
+    "source": [
+      {
+        "sheet": "23-Rojil-24-poses.png",
+        "sha256": "d9818785046872ef11ad3eba6c5b9c1f91760ccc3ba98401cc20611d1df3a5a9"
+      },
+      {
+        "sheet": "07-Rojil-coletazo-9-poses.png",
+        "sha256": "37c1fe7c82dcfc0ea5a76c9e7b3820001d892f1a77f4beafdb60e8f16706c44f"
+      }
+    ],
+    "frameWidth": 44,
+    "frameHeight": 36,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat",
+      "tail_warn",
+      "tail_swing",
+      "tail_recover"
+    ]
+  },
+  "iron": {
+    "file": "assets/v21/iron.png",
+    "size": [
+      384,
+      48
+    ],
+    "source": [
+      {
+        "sheet": "20-Gruncho-de-Hierro-8-poses.png",
+        "sha256": "1c92a2f2f225596251cb24e007d112174fa4e1cbba6560f9005847c1a8bb331d"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "attack",
+      "recover",
+      "hurt",
+      "defeat"
+    ]
+  },
+  "king": {
+    "file": "assets/v21/king.png",
+    "size": [
+      1728,
+      136
+    ],
+    "source": [
+      {
+        "sheet": "06-Rey-Goloso-arcade-12-poses.png",
+        "sha256": "319291737c78a7bba04e3bf323b98dc795157cd5c8b00915fca9c4e1fcc83e60"
+      }
+    ],
+    "frameWidth": 144,
+    "frameHeight": 136,
+    "poses": [
+      "idle",
+      "walk1",
+      "walk2",
+      "warn",
+      "crouch",
+      "hop",
+      "slam",
+      "recover",
+      "hurt",
+      "charge",
+      "wave",
+      "defeat"
+    ]
+  },
+  "npc_abuela": {
+    "file": "assets/v21/npc_abuela.png",
+    "size": [
+      144,
+      48
+    ],
+    "source": [
+      {
+        "sheet": "26-Aldeanos-nuevos.png",
+        "sha256": "8ce731a41272b9ed52cf48d2c90c0c586f55b1998d30039866590e6f08fa751a"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "poses": [
+      "sad",
+      "talk",
+      "happy"
+    ]
+  },
+  "npc_abuelo_moreno": {
+    "file": "assets/v21/npc_abuelo_moreno.png",
+    "size": [
+      144,
+      48
+    ],
+    "source": [
+      {
+        "sheet": "26-Aldeanos-nuevos.png",
+        "sha256": "8ce731a41272b9ed52cf48d2c90c0c586f55b1998d30039866590e6f08fa751a"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "poses": [
+      "sad",
+      "talk",
+      "happy"
+    ]
+  },
+  "npc_mujer_morena": {
+    "file": "assets/v21/npc_mujer_morena.png",
+    "size": [
+      144,
+      48
+    ],
+    "source": [
+      {
+        "sheet": "26-Aldeanos-nuevos.png",
+        "sha256": "8ce731a41272b9ed52cf48d2c90c0c586f55b1998d30039866590e6f08fa751a"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "poses": [
+      "sad",
+      "talk",
+      "happy"
+    ]
+  },
+  "npc_hombre": {
+    "file": "assets/v21/npc_hombre.png",
+    "size": [
+      144,
+      48
+    ],
+    "source": [
+      {
+        "sheet": "26-Aldeanos-nuevos.png",
+        "sha256": "8ce731a41272b9ed52cf48d2c90c0c586f55b1998d30039866590e6f08fa751a"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "poses": [
+      "sad",
+      "talk",
+      "happy"
+    ]
+  },
+  "npc_nina": {
+    "file": "assets/v21/npc_nina.png",
+    "size": [
+      144,
+      48
+    ],
+    "source": [
+      {
+        "sheet": "26-Aldeanos-nuevos.png",
+        "sha256": "8ce731a41272b9ed52cf48d2c90c0c586f55b1998d30039866590e6f08fa751a"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "poses": [
+      "sad",
+      "talk",
+      "happy"
+    ]
+  },
+  "npc_nino": {
+    "file": "assets/v21/npc_nino.png",
+    "size": [
+      144,
+      48
+    ],
+    "source": [
+      {
+        "sheet": "26-Aldeanos-nuevos.png",
+        "sha256": "8ce731a41272b9ed52cf48d2c90c0c586f55b1998d30039866590e6f08fa751a"
+      }
+    ],
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "poses": [
+      "sad",
+      "talk",
+      "happy"
+    ]
+  },
+  "sakura_joven": {
+    "file": "assets/v21/sakura_joven.png",
+    "size": [
+      66,
+      65
+    ],
+    "source": [
+      {
+        "sheet": "28-Arboles-variantes.png",
+        "sha256": "154cdfb27d5ec0368cb1f02befdf340f5edcbdc0000454364bdbef73613d07cc"
+      }
+    ]
+  },
+  "sakura_tall": {
+    "file": "assets/v21/sakura_tall.png",
+    "size": [
+      101,
+      100
+    ],
+    "source": [
+      {
+        "sheet": "28-Arboles-variantes.png",
+        "sha256": "154cdfb27d5ec0368cb1f02befdf340f5edcbdc0000454364bdbef73613d07cc"
+      }
+    ]
+  },
+  "sakura_grande": {
+    "file": "assets/v21/sakura_grande.png",
+    "size": [
+      150,
+      87
+    ],
+    "source": [
+      {
+        "sheet": "28-Arboles-variantes.png",
+        "sha256": "154cdfb27d5ec0368cb1f02befdf340f5edcbdc0000454364bdbef73613d07cc"
+      }
+    ]
+  },
+  "pine_tall": {
+    "file": "assets/v21/pine_tall.png",
+    "size": [
+      50,
+      108
+    ],
+    "source": [
+      {
+        "sheet": "28-Arboles-variantes.png",
+        "sha256": "154cdfb27d5ec0368cb1f02befdf340f5edcbdc0000454364bdbef73613d07cc"
+      }
+    ]
+  },
+  "pine_short": {
+    "file": "assets/v21/pine_short.png",
+    "size": [
+      76,
+      82
+    ],
+    "source": [
+      {
+        "sheet": "28-Arboles-variantes.png",
+        "sha256": "154cdfb27d5ec0368cb1f02befdf340f5edcbdc0000454364bdbef73613d07cc"
+      }
+    ]
+  },
+  "pine_wide": {
+    "file": "assets/v21/pine_wide.png",
+    "size": [
+      93,
+      100
+    ],
+    "source": [
+      {
+        "sheet": "28-Arboles-variantes.png",
+        "sha256": "154cdfb27d5ec0368cb1f02befdf340f5edcbdc0000454364bdbef73613d07cc"
+      }
+    ]
+  },
+  "tabachin": {
+    "file": "assets/v21/tabachin.png",
+    "size": [
+      145,
+      97
+    ],
+    "source": [
+      {
+        "sheet": "31-Arboles-morado-y-otonal.png",
+        "sha256": "2ac638bf74cd6039aa56f930e0d19d367658805b60afed1aa5263a9daf6a6297"
+      }
+    ]
+  },
+  "maple": {
+    "file": "assets/v21/maple.png",
+    "size": [
+      145,
+      97
+    ],
+    "source": [
+      {
+        "sheet": "31-Arboles-morado-y-otonal.png",
+        "sha256": "2ac638bf74cd6039aa56f930e0d19d367658805b60afed1aa5263a9daf6a6297"
+      }
+    ]
+  },
+  "bridge": {
+    "file": "assets/v21/bridge.png",
+    "size": [
+      96,
+      41
+    ],
+    "source": [
+      {
+        "sheet": "15-Objetos.png",
+        "sha256": "b1d511dffb1bb2bf8f5b70d04b1a95976d6d50f7df5c018a6523e67e5bc017e6"
+      }
+    ]
+  },
+  "sign": {
+    "file": "assets/v21/sign.png",
+    "size": [
+      28,
+      44
+    ],
+    "source": [
+      {
+        "sheet": "15-Objetos.png",
+        "sha256": "b1d511dffb1bb2bf8f5b70d04b1a95976d6d50f7df5c018a6523e67e5bc017e6"
+      }
+    ]
+  },
+  "tiles_village": {
+    "file": "assets/v21/tiles_village.png",
+    "size": [
+      128,
+      32
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ],
+    "frameWidth": 32,
+    "frameHeight": 32
+  },
+  "tiles_forest": {
+    "file": "assets/v21/tiles_forest.png",
+    "size": [
+      128,
+      32
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      },
+      {
+        "sheet": "V20-original/assets/tiles/tiles_forest.png",
+        "sha256": "7e3f748db44dd3774bb2546ab84c773b8a3de3eaccc398d0e2ffc380e2247757"
+      }
+    ],
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "note": "V20 moss-covered rock surface/body/ledge retained; approved V21 wooden deck remains frame 3. Original resource unchanged."
+  },
+  "tiles_mountain": {
+    "file": "assets/v21/tiles_mountain.png",
+    "size": [
+      128,
+      32
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ],
+    "frameWidth": 32,
+    "frameHeight": 32
+  },
+  "tiles_canopy": {
+    "file": "assets/v21/tiles_canopy.png",
+    "size": [
+      128,
+      32
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      },
+      {
+        "sheet": "V20-original/assets/tiles/tiles_canopy.png",
+        "sha256": "766494c18cad9169daa31b8214223bfce5cd3f9af078aab4729eb658d075b7b1"
+      }
+    ],
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "note": "V20 organic root/green moss canopy terrain, branch ledge frame 2 replaces stripe-like boards. Approved V21 wood frame 3 available but not used by L4 branches."
+  },
+  "tiles_cave": {
+    "file": "assets/v21/tiles_cave.png",
+    "size": [
+      128,
+      32
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ],
+    "frameWidth": 32,
+    "frameHeight": 32
+  },
+  "tiles_castle": {
+    "file": "assets/v21/tiles_castle.png",
+    "size": [
+      128,
+      32
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ],
+    "frameWidth": 32,
+    "frameHeight": 32
+  },
+  "log": {
+    "file": "assets/v21/log.png",
+    "size": [
+      65,
+      40
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ]
+  },
+  "mount_rock": {
+    "file": "assets/v21/mount_rock.png",
+    "size": [
+      62,
+      50
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ]
+  },
+  "crystal": {
+    "file": "assets/v21/crystal.png",
+    "size": [
+      48,
+      37
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ]
+  },
+  "castle_wall": {
+    "file": "assets/v21/castle_wall.png",
+    "size": [
+      64,
+      59
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ]
+  },
+  "castle_balcony": {
+    "file": "assets/v21/castle_balcony.png",
+    "size": [
+      64,
+      59
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ]
+  },
+  "canopy_branch": {
+    "file": "assets/v21/canopy_branch.png",
+    "size": [
+      71,
+      70
+    ],
+    "source": [
+      {
+        "sheet": "16-Terrenos-24-elementos.png",
+        "sha256": "94b95c7b61e3b6ef08bb8a7154d1710cb4d8ce6b095c6d0ff1926959ad49a154"
+      }
+    ]
+  },
+  "diamond_sword": {
+    "file": "assets/v21/diamond_sword.png",
+    "size": [
+      28,
+      30
+    ],
+    "source": [
+      {
+        "sheet": "27-Espada-diamante.png",
+        "sha256": "4b577c3f2f1a55de8182fc79dcc822b31d37d1a0d19516595ed2099aa59ac0b6"
+      }
+    ]
+  },
+  "sword_idle": {
+    "file": "assets/v21/sword_idle.png",
+    "size": [
+      28,
+      27
+    ],
+    "source": [
+      {
+        "sheet": "27-Espada-diamante.png",
+        "sha256": "4b577c3f2f1a55de8182fc79dcc822b31d37d1a0d19516595ed2099aa59ac0b6"
+      }
+    ]
+  },
+  "sword_jump": {
+    "file": "assets/v21/sword_jump.png",
+    "size": [
+      27,
+      28
+    ],
+    "source": [
+      {
+        "sheet": "27-Espada-diamante.png",
+        "sha256": "4b577c3f2f1a55de8182fc79dcc822b31d37d1a0d19516595ed2099aa59ac0b6"
+      }
+    ]
+  },
+  "sword_attack": {
+    "file": "assets/v21/sword_attack.png",
+    "size": [
+      30,
+      23
+    ],
+    "source": [
+      {
+        "sheet": "27-Espada-diamante.png",
+        "sha256": "4b577c3f2f1a55de8182fc79dcc822b31d37d1a0d19516595ed2099aa59ac0b6"
+      }
+    ]
+  },
+  "sword_mount": {
+    "file": "assets/v21/sword_mount.png",
+    "size": [
+      27,
+      28
+    ],
+    "source": [
+      {
+        "sheet": "27-Espada-diamante.png",
+        "sha256": "4b577c3f2f1a55de8182fc79dcc822b31d37d1a0d19516595ed2099aa59ac0b6"
+      }
+    ]
+  },
+  "fx_slash": {
+    "file": "assets/v21/fx_slash.png",
+    "size": [
+      30,
+      19
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "fx_diamond": {
+    "file": "assets/v21/fx_diamond.png",
+    "size": [
+      38,
+      22
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "fx_crate": {
+    "file": "assets/v21/fx_crate.png",
+    "size": [
+      38,
+      25
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "fx_crumb": {
+    "file": "assets/v21/fx_crumb.png",
+    "size": [
+      30,
+      13
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "fx_hurt": {
+    "file": "assets/v21/fx_hurt.png",
+    "size": [
+      24,
+      23
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "fx_warn": {
+    "file": "assets/v21/fx_warn.png",
+    "size": [
+      22,
+      11
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "fx_dust": {
+    "file": "assets/v21/fx_dust.png",
+    "size": [
+      32,
+      12
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "fx_wave": {
+    "file": "assets/v21/fx_wave.png",
+    "size": [
+      58,
+      18
+    ],
+    "source": [
+      {
+        "sheet": "17-HUD-y-efectos.png",
+        "sha256": "1284d5345fc29ffdca28c0e15f8d0dd87d84ad97581385c2d0b2ab167f8e4c42"
+      }
+    ]
+  },
+  "title_arcade_v21": {
+    "file": "assets/v21/title_arcade_v21.png",
+    "size": [
+      960,
+      540
+    ],
+    "source": [
+      {
+        "sheet": "29b-Portada-maple.png",
+        "sha256": "bf5112843c94ff8170e81a5aaae57013f838a434a06e55aac48722f2b3a278f4"
+      }
+    ]
+  },
+  "icon-roque-192": {
+    "file": "assets/v21/icon-roque-192.png",
+    "size": [
+      192,
+      192
+    ],
+    "source": [
+      {
+        "sheet": "30e-Icono-arqueado-centrado.png",
+        "sha256": "53a50e7aec416b15a7fd95d8cb81670c5401b284633920723565be6625a9b94c"
+      }
+    ]
+  },
+  "icon-roque-512": {
+    "file": "assets/v21/icon-roque-512.png",
+    "size": [
+      512,
+      512
+    ],
+    "source": [
+      {
+        "sheet": "30e-Icono-arqueado-centrado.png",
+        "sha256": "53a50e7aec416b15a7fd95d8cb81670c5401b284633920723565be6625a9b94c"
+      }
+    ]
+  }
+}

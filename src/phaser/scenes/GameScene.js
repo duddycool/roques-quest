@@ -1,4 +1,7 @@
+import { safeRespawn, footOffset } from '../../domain/respawn.js';
 import { GAME_CONSTANTS } from '../../domain/constants.js';
+import { createScoreState, awardScore, finishScore, SCORE } from '../../domain/scoring.js';
+import { getEnemyRule, createEnemyAction, tickEnemyAction, effectiveDamage, requiredAbility } from '../../domain/combatV21.js';
 import {
   createKonamiState,
   feedKonamiInput,
@@ -48,6 +51,7 @@ export class GameScene extends Phaser.Scene {
   init(data) {
     this.levelId = Math.max(1, Math.min(6, Number(data?.levelId) || 1));
     this.levelData = getLevelData(this.levelId);
+    this.carry = data?.carry || null;
   }
 
   create() {
@@ -70,24 +74,23 @@ export class GameScene extends Phaser.Scene {
 
     // Pure domain states
     this.inv = resetLevelSpawns(createInventoryState());
-    // Seed unlocked companions persisted from previous levels
-    const startCompanions = [...(this.rq.save.companionsUnlocked || [])];
+    // Preserve actual carried provisions on next-level transitions; direct selection
+    // starts with a small previous-level kit. Only earlier companions are available.
+    const startCompanions = ['dog','cat','parrot'].slice(0, Math.max(0,this.levelId-2));
     this.companions = createCompanionState(startCompanions);
-    // For testing/progression fairness: if jumping straight to level 5 or 6, unlock previous companions automatically
-    if (this.levelId >= 3) this.companions = unlockCompanion(this.companions, 'dog');
-    if (this.levelId >= 4) this.companions = unlockCompanion(this.companions, 'cat');
-    if (this.levelId >= 5) this.companions = unlockCompanion(this.companions, 'parrot');
     if (this.levelId >= 2) {
-      // Starting kit after level 1 dad lesson
-      this.inv = addSticks(this.inv, 2).inv;
-      this.inv = addNuggets(this.inv, 2).inv;
+      this.inv = addSticks(this.inv, this.carry?.sticks ?? 2).inv;
+      if(this.carry?.stickDurability && this.inv.sticks) this.inv.stickDurability=this.carry.stickDurability;
+      this.inv = addNuggets(this.inv, this.carry?.nuggets ?? 2).inv;
     }
-
+    this.score=createScoreState();this.pickupSerial=0;this.parrotRecentMs=0;
+    this.guardSummoned=false;this.attackSource='stick';this.hintMs=0;
+    this.catFetchPending=false;this.lastGateX=null;
     this.konami = createKonamiState();
     this.timer = startTimer(createTimerState());
     this.bossState = L.isBossLevel ? createBossState() : null;
 
-    this.checkpoint = { x: L.spawn.x, y: L.spawn.y, reached: false };
+    this.checkpoint = { x: L.spawn.x, y: L.spawn.y, surfaceY:L.spawn.y+21, reached: false };this.respawnGraceMs=0;
     this.dadTalked = false;
     this.companionRecruited = false;
     this.recruitingType = null;
@@ -140,59 +143,58 @@ export class GameScene extends Phaser.Scene {
     // Decorative props (baskets, villagers, dad, checkpoint, goal gate)
     this.villagerSprites = [];
     const vAnims = ['villager-elder', 'villager-woman', 'villager-kid', 'villager-happy'];
-    L.villagers.forEach((v, idx) => {
-      const sy = this.getSurfaceYAt(L, v.x);
-      this.addGroundShadow(v.x, sy, 22, 5);
-      const anim = v.sad ? vAnims[idx % 3] : 'villager-happy';
-      const sp = this.add.sprite(v.x, sy + 5, 'villager').setOrigin(0.5, 1).setDepth(6).play(anim);
-      this.villagerSprites.push(sp);
+    L.villagers.forEach((v,idx)=>{
+      this.addGroundShadow(v.x,v.y,22,5);
+      const anim=v.key==='villager'?(v.sad?vAnims[idx%3]:'villager-happy'):(v.key+(v.sad?'-sad':'-happy'));
+      const sp=this.add.sprite(v.x,v.y,v.key).setOrigin(.5,1).setDepth(6).setFlipX(v.flip).play(anim);
+      this.villagerSprites.push({sprite:sp,sad:v.sad,key:v.key,nextAt:0});
     });
-    L.baskets.forEach((b) => {
-      const sy = this.getSurfaceYAt(L, b.x);
-      this.addGroundShadow(b.x, sy, 22, 4);
-      this.add.image(b.x, sy + 5, b.full ? 'basket_full' : 'basket_empty').setOrigin(0.5, 1).setDepth(6);
+    L.baskets.forEach(b=>{
+      this.addGroundShadow(b.x,b.y,22,4);
+      this.add.image(b.x,b.y+5,b.full?'basket_full':'basket_empty').setOrigin(.5,1).setDepth(6).setFlipX(b.flip);
     });
 
     this.dadSprite = null;
     if (L.dad) {
-      const sy = this.getSurfaceYAt(L, L.dad.x);
+      const sy = L.dad.y;
       this.addGroundShadow(L.dad.x, sy, 26, 6);
       this.dadSprite = this.add.sprite(L.dad.x, sy + 5, 'dad').setOrigin(0.5, 1).setDepth(8).setFlipX(true).play(L.dad.celebration ? 'dad-idle' : 'dad-sack');
     }
 
-    const cpY = this.getSurfaceYAt(L, L.checkpointX);
+    const cpY = L.checkpointY;
     this.addGroundShadow(L.checkpointX, cpY, 18, 4);
     this.checkpointSprite = this.add.image(L.checkpointX, cpY + 5, 'checkpoint_off').setOrigin(0.5, 1).setDepth(5);
-    const goalY = this.getSurfaceYAt(L, L.goalX);
+    const goalY = L.goalY;
     this.goalSprite = this.add.image(L.goalX, goalY + 6, 'goal_gate').setOrigin(0.5, 1).setDepth(5);
 
     // Interactive groups
     this.chests = [];
     L.chests.forEach((c) => {
-      const topY = this.getSupportTopYAt(L, c.x, c.y + 12);
+      const topY = c.y;
       this.addGroundShadow(c.x, topY - 1, 26, 5);
-      const sprite = this.add.image(c.x, topY + 3, 'chest_closed').setOrigin(0.5, 1).setDepth(6);
+      const sprite = this.add.image(c.x, topY + 3, 'chest_closed').setOrigin(0.5, 1).setDepth(6).setFlipX(c.flip);
       this.chests.push({ ...c, y: topY - 10, opened: false, sprite });
     });
 
     this.crates = this.physics.add.staticGroup();
     L.crates.forEach((cr) => {
-      const topY = this.getSupportTopYAt(L, cr.x, cr.y + 12);
+      const topY = cr.y;
       this.addGroundShadow(cr.x, topY - 1, 24, 5);
       const sp = this.crates.create(cr.x, topY + 3, 'crate').setOrigin(0.5, 1).setDepth(6);
-      sp.setData('drop', cr.drop);
+      sp.setFlipX(cr.flip);
+      sp.setData('drop', cr.drop).setData('amount',cr.amount).setData('id',cr.id).setData('requires',cr.requires);
       sp.setData('broken', false);
       sp.refreshBody();
     });
 
     this.pickups = this.physics.add.group({ allowGravity: true });
-    L.nuggets.forEach((n) => this.spawnPickup(n.x, n.y, 'nugget', false));
+    L.nuggets.forEach(n=>this.spawnPickup(n.x,n.y-8,'nugget',true,{id:n.id,requires:n.requires,stationary:true}));
 
     // Companion pickup (level 2 dog, level 3 cat, level 4 parrot)
     this.companionPickupSprite = null;
     if (L.companionPickup) {
       const cp = L.companionPickup;
-      const sy = this.getSurfaceYAt(L, cp.x);
+      const sy = cp.y;
       const isParrot = cp.type === 'parrot';
       this.companionPickupShadow = this.addGroundShadow(cp.x, sy, isParrot ? 18 : 26, 5);
       const py = isParrot ? sy - 20 : sy + 5;
@@ -219,6 +221,7 @@ export class GameScene extends Phaser.Scene {
     this.player.body.setSize(22, 34).setOffset(13, 8);
     this._lastMountedState = false;
     this.player.play('roque-idle');
+    this.swordOverlay=this.add.image(this.player.x,this.player.y,'sword_idle').setDepth(12).setVisible(false);
 
     // Active follower companion sprites (NanoBanana3 high-res)
     this.dogSprite = this.add.sprite(L.spawn.x - 36, L.spawn.y + 4, 'dog').setDepth(9).setVisible(false).play('dog-idle');
@@ -230,43 +233,24 @@ export class GameScene extends Phaser.Scene {
     this.parrotGripLine = this.add.graphics().setDepth(10.5).setVisible(false);
     this.syncCompanionVisibility();
 
-    // Enemies (NanoBanana3 44x44)
-    this.enemies = [];
-    L.enemies.forEach((e) => {
-      const sp = this.physics.add.sprite(e.x, e.y - 6, e.type).setDepth(8);
-      sp.body.setSize(24, 33).setOffset(10, 9);
-      sp.setCollideWorldBounds(true);
-      sp.play(`${e.type}-walk`);
-      this.physics.add.collider(sp, this.platforms);
-      this.enemies.push({
-        sprite: sp,
-        type: e.type,
-        startX: e.x,
-        patrol: e.patrol,
-        dir: 1,
-        hp: e.hp,
-        maxHp: e.hp,
-        alive: true,
-        hurtMs: 0,
-      });
-    });
-
-    // Boss (Level 6 — NanoBanana3 96x92)
-    this.bossSprite = null;
-    this.bossProjectiles = this.physics.add.group({ allowGravity: false });
-    if (L.boss) {
-      this.bossSprite = this.physics.add.sprite(L.boss.x, L.boss.y - 6, 'boss_king').setDepth(8);
-      this.bossSprite.body.setSize(58, 72).setOffset(19, 17);
+    this.enemies=[];
+    L.enemies.filter(e=>!e.conditional).forEach(e=>this.spawnEnemy(e));
+    this.bossSprite=null;
+    this.bossProjectiles=this.physics.add.group({allowGravity:false});
+    this.recoveredFood=null;
+    if(L.boss){
+      this.bossSprite=this.physics.add.sprite(L.boss.x,L.boss.y-68,'king').setDepth(8);
+      this.bossSprite.body.setSize(116,106).setOffset(14,29);
       this.bossSprite.setCollideWorldBounds(true);
       this.bossSprite.play('boss-idle');
-      this.physics.add.collider(this.bossSprite, this.platforms);
+      this.physics.add.collider(this.bossSprite,this.platforms);
     }
 
     // Cat ranged claw projectiles
     this.catClaws = this.physics.add.group({ allowGravity: false });
 
     // Colliders
-    this.physics.add.collider(this.player, this.platforms);
+    this.physics.add.collider(this.player,this.platforms,null,(pl,platform)=>this.allows(platform.getData?.('requires')),this);
     this.physics.add.collider(this.pickups, this.platforms);
     this.physics.add.overlap(this.player, this.pickups, (pl, item) => this.collectPickup(item));
     this.physics.add.overlap(this.player, this.bossProjectiles, () => this.hurtPlayer(1));
@@ -317,10 +301,14 @@ export class GameScene extends Phaser.Scene {
       recruitingType: this.recruitingType,
       paused: this.pausedMenu,
       deathCount: this.deathCount,
+      points:this.score.points,
+      enemyLive:this.enemies.filter(e=>e.alive).length,
+      bossThresholds:this.bossState?.thresholds||[],
+      guardSummoned:this.guardSummoned, parrotFlying:this.companions.parrotFlying, parrotStaminaMs:Math.round(this.companions.parrotStaminaMs),parrotExhausted:Boolean(this.companions.parrotExhausted),
     });
 
     // Opening scene: the monsters escape with the village's food before Roque volunteers.
-    if (L.hasDialogueIntro) this.playVillageIntro();
+    // Opening narrative now belongs to StorybookScene. No duplicate intro on level 1.
   }
 
   playVillageIntro() {
@@ -332,7 +320,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.pause();
     this.cameras.main.centerOn(this.player.x, this.player.y);
     const ground = this.levelData.groundY;
-    const types = ['enemy_green', 'enemy_purple', 'enemy_red'];
+    const types = ['ogre_green', 'ogre_purple', 'ogre_red'];
     // Use the original animated monster sprites and full food baskets, never gameplay enemies.
     types.forEach((type, i) => {
       const start = 122 + i * 73;
@@ -358,15 +346,11 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  getSurfaceYAt(L, x) {
-    let bestY = L.groundY;
-    for (const pl of L.platforms) {
-      if (pl.tile === 0 && x >= pl.x && x <= pl.x + pl.w) {
-        bestY = pl.y;
-        break;
-      }
-    }
-    return bestY;
+  getSurfaceYAt(L,x,footY=null) {
+    const candidates=L.platforms.filter(p=>x>=p.x&&x<=p.x+p.w&&p.tile===0);
+    if(!candidates.length)return L.groundY;
+    if(footY===null)return candidates.sort((a,b)=>a.y-b.y)[0].y;
+    return candidates.sort((a,b)=>Math.abs(a.y-footY)-Math.abs(b.y-footY))[0].y;
   }
 
   getSupportTopYAt(L, x, approxY) {
@@ -389,112 +373,205 @@ export class GameScene extends Phaser.Scene {
   }
 
   placeBiomeDecoratives(L) {
-    const theme = L.theme;
-    const step = theme === 'village' ? 320 : (theme === 'cave' ? 360 : 380);
-    for (let x = 220; x < L.worldWidth - 220; x += step) {
-      // Avoid crowding halfway checkpoint, dad, or boss throne center
-      if (Math.abs(x - L.checkpointX) < 110) continue;
-      if (L.boss && Math.abs(x - L.boss.x) < 260) continue;
-      let key = null;
-      if (theme === 'village') key = (Math.floor(x / step) % 2 === 0) ? 'deco_sakura' : 'deco_house';
-      else if (theme === 'forest' || theme === 'canopy') key = 'deco_pine';
-      else if (theme === 'mountain') key = (Math.floor(x / step) % 3 === 0) ? 'deco_sakura' : 'deco_pine';
-      else if (theme === 'cave') key = 'deco_crystal';
-      else if (theme === 'castle' && x < 3400) key = 'deco_crystal';
-      if (!key) continue;
-      // The entire decoration footprint must be supported by one real ground segment.
-      // A center-only check allowed houses to straddle or float over a pit.
-      const halfWidth = this.textures.get(key).getSourceImage().width / 2;
-      const margin = halfWidth + 8;
-      const candidates = L.platforms.filter(p => p.tile === 0 && p.w >= margin * 2)
-        .map(p => ({ p, center: Phaser.Math.Clamp(x, p.x + margin, p.x + p.w - margin) }))
-        .sort((a, b) => Math.abs(a.center - x) - Math.abs(b.center - x));
-      const grounded = candidates[0];
-      if (!grounded || Math.abs(grounded.center - x) > 72) continue;
-      const center = grounded.center;
-      if (Math.abs(center - L.checkpointX) < 110 || (L.boss && Math.abs(center - L.boss.x) < 260)) continue;
-      const surfY = grounded.p.y;
-      const deco = this.add.image(center, surfY + 6, key).setOrigin(0.5, 1).setAlpha(0.94).setDepth(2);
-      this.groundedDecorations.push({ key, center, surfY, halfWidth, sprite: deco });
-      // Walkable one-way roof platform aligned to the opaque top edge of foreground deco_house!
-      if (key === 'deco_house') {
-        const roofW = 76;
-        const roofTopY = surfY + 6 - 68;
-        const roof = this.add.rectangle(center, roofTopY + 5, roofW, 10, 0x000000, 0);
-        this.physics.add.existing(roof, true);
-        roof.body.checkCollision.up = true;
-        roof.body.checkCollision.down = false;
-        roof.body.checkCollision.left = false;
-        roof.body.checkCollision.right = false;
+    for(const d of L.decorations){
+      let h=d.height;
+      if(d.planId==='H02')h=121;
+      if(d.planId==='H06')h=111;
+      const deco=this.add.image(d.x,d.y+5,d.key).setOrigin(.5,1).setDepth(2).setFlipX(d.flip);
+      deco.setScale(h/deco.height);
+      this.groundedDecorations.push({key:d.key,center:d.x,surfY:d.y,halfWidth:deco.displayWidth/2,sprite:deco,id:d.id});
+      if(d.roof){
+        const roofY=d.planId==='H02'?200:d.planId==='H06'?210:d.y+5-h+3;
+        const roof=this.add.rectangle(d.x,roofY+5,deco.displayWidth*.78,10,0,0);
+        this.physics.add.existing(roof,true);roof.body.checkCollision.down=false;roof.body.checkCollision.left=false;roof.body.checkCollision.right=false;
+        this.platforms.add(roof);
+      }
+      if(d.key==='log'){
+        const roof=this.add.rectangle(d.x,d.y-27,deco.displayWidth*.70,9,0,0);
+        this.physics.add.existing(roof,true);roof.body.checkCollision.down=false;roof.body.checkCollision.left=false;roof.body.checkCollision.right=false;
         this.platforms.add(roof);
       }
     }
   }
 
-  buildTerrain(L) {
-    const key = `tiles_${L.theme}`;
-    L.platforms.forEach((p) => {
-      const cols = Math.ceil(p.w / 32);
-      const isDeck = p.tile === 2 || p.tile === 3;
-      const rows = isDeck ? 1 : Math.ceil(p.h / 32);
-      for (let r = 0; r < rows; r += 1) {
-        const frame = isDeck ? p.tile : (r === 0 ? 0 : ((r % 2 === 1 && (p.x / 32) % 3 === 0) ? 3 : 1));
-        for (let c = 0; c < cols; c += 1) {
-          const tx = p.x + c * 32 + 16;
-          const ty = p.y + r * 32 + 16;
-          const tileImg = this.add.image(tx, ty, key, frame);
-          // Depth shading on deeper underground rows + subtle horizontal variation
-          if (!isDeck && r >= 2) {
-            tileImg.setTint(0x9a90aa);
-          } else if (!isDeck && r === 1 && (c + r) % 3 === 0) {
-            tileImg.setTint(0xd8d2e6);
+  buildTerrain(L){
+    const key='tiles_'+L.theme;
+    for(const hz of L.hazards){
+      if(hz.kind==='spikes'){
+        for(let x=hz.x;x<hz.x+hz.w;x+=12){
+          this.add.triangle(x+6,hz.y-6,0,12,6,0,12,12,0xc9deed,1).setStrokeStyle(1,0x334761).setDepth(3);
+        }
+      }else{
+        const h=L.worldHeight-hz.y+80;
+        if(hz.kind==='lava'){
+          // Volcanic pool recessed 18 world units below the stone floor.
+          // Pixel-art procedural texture: separate from gameplay, no collider or floor.
+          const gr=this.add.graphics().setDepth(3);
+          gr.fillStyle(0x7c140e).fillRect(hz.x,hz.y,hz.w,h);
+          gr.fillStyle(0xb72b17).fillRect(hz.x,hz.y+6,hz.w,Math.min(54,h));
+          const palette=[0xe74b1c,0xc73113,0x9d2110,0xf97922,0xb82c18];
+          for(let y=hz.y+8;y<hz.y+h;y+=8)for(let x=hz.x+((y-hz.y)%16);x<hz.x+hz.w;x+=20){
+            const hash=(Math.imul(x+19,73856093)^Math.imul(y+11,19349663))>>>0;
+            const k=hash%palette.length, yy=y+(hash%3)*2, ww=Math.min(7+((hash>>>5)%4)*4,hz.x+hz.w-x);
+            gr.fillStyle(palette[k],y>hz.y+52?.62:.96).fillRect(x,yy,ww,3+((hash>>>8)%2)*2);
+            if(k===3)gr.fillStyle(0xffb52b,.8).fillRect(x,yy,Math.min(5,hz.x+hz.w-x),2);
           }
-          if (!isDeck && r >= 1 && (c * 7 + r) % 2 === 0) {
-            tileImg.setFlipX(true);
+          // Golden, irregular molten surface with darker edge; two rows of flowing pixels.
+          for(let x=hz.x;x<hz.x+hz.w;x+=8){
+            const n=(x*11)%3,w=Math.min(8,hz.x+hz.w-x);
+            gr.fillStyle([0xffd65a,0xff9c25,0xffbc30][n]).fillRect(x,hz.y+n*2,w,3);
+            gr.fillStyle(0xf26922).fillRect(x,hz.y+5,w,3);
+          }
+          // Recessed vertical pit walls only along exposed outer edges where stone meets pool.
+          const leftAdjacent=L.hazards.some(q=>q!==hz&&q.kind==='lava'&&q.x+q.w===hz.x);
+          const rightAdjacent=L.hazards.some(q=>q!==hz&&q.kind==='lava'&&hz.x+hz.w===q.x);
+          for(const side of [-1,1]){
+            if(side===-1?leftAdjacent:rightAdjacent)continue;
+            const xx=side===-1?hz.x:hz.x+hz.w-9;
+            gr.fillStyle(0x391b25).fillRect(xx,hz.y-18,9,18);
+            gr.fillStyle(0x78504b).fillRect(side===-1?xx:xx+5,hz.y-18,4,16);
+            gr.fillStyle(0x25141d,.8).fillRect(xx,hz.y-4,9,4);
+          }
+          for(let x=hz.x+14;x<hz.x+hz.w-6;x+=43){
+            const glow=this.add.rectangle(x,hz.y+3,8,3,0xffd95c,.9).setOrigin(0).setDepth(4);
+            this.tweens.add({targets:glow,x:x+4,y:hz.y+7,alpha:.18,duration:800+(x%190),yoyo:true,repeat:-1});
+          }
+        }else{
+          this.add.rectangle(hz.x,hz.y,hz.w,h,0x22619b,.95).setOrigin(0).setDepth(3);
+          for(let x=hz.x;x<hz.x+hz.w;x+=28){
+            const wave=this.add.rectangle(x,hz.y+3,Math.min(24,hz.x+hz.w-x),4,0x65d1ef,.95).setOrigin(0).setDepth(4);
+            this.tweens.add({targets:wave,y:hz.y+7,duration:600+(x%180),yoyo:true,repeat:-1});
           }
         }
       }
-      const zone = this.add.rectangle(p.x + p.w / 2, p.y + p.h / 2, p.w, p.h, 0x000000, 0);
-      this.physics.add.existing(zone, true);
-      if (isDeck) {
-        // Floating platforms & bridges are one-way (jump up through underside cleanly like SNES classics!)
-        zone.body.checkCollision.up = true;
-        zone.body.checkCollision.down = false;
-        zone.body.checkCollision.left = false;
-        zone.body.checkCollision.right = false;
+    }
+    for(const p of L.platforms){
+      if(p.bridge){
+        const art=this.add.image(p.x+p.w/2,p.y-2,'bridge').setOrigin(.5,0).setDisplaySize(p.w,26).setDepth(5);
+        const river=L.hazards.find(h=>h.kind==='river');
+        if(river){for(const x of [p.x+12,p.x+p.w-12])for(const [dx,col,w] of [[0,0x56321d,10],[-2,0xa56a3a,3]])this.add.rectangle(x+dx,p.y+18,w,L.worldHeight+80-(p.y+18),col,.95).setOrigin(.5,0).setDepth(4);}
+      }else{
+        const deck=p.tile!==0;const cols=Math.ceil(p.w/32);const rows=deck?1:Math.ceil(p.h/32);
+        for(let r=0;r<rows;r++){
+          for(let c=0;c<cols;c++){
+            const frame=deck?p.tile:r===0?0:1;
+            const w=Math.min(32,p.w-c*32),h=Math.min(32,p.h-r*32);
+            const t=this.add.image(p.x+c*32,p.y+r*32,key,frame).setOrigin(0);
+            if(w<32||h<32)t.setCrop(0,0,w,h);
+            if(!deck&&r>=2)t.setTint(0xa4a2b8);
+            t.setDepth(1);
+          }
+        }
       }
+      const zone=this.add.rectangle(p.x+p.w/2,p.y+p.h/2,p.w,p.h,0,0);
+      this.physics.add.existing(zone,true);
+      zone.setData('requires',p.requires||null);zone.setData('id',p.id);
+      if(p.oneWay||p.tile!==0){zone.body.checkCollision.down=false;zone.body.checkCollision.left=false;zone.body.checkCollision.right=false;}
       this.platforms.add(zone);
+      if(p.requires){
+        const label=p.requires==='dog'?'🐕':p.requires==='cat'?'🐈':p.requires==='parrot'?'↟':'✦';
+        const t=this.add.text(p.x+p.w/2,p.y+13,label,{fontFamily:'Courier New',fontSize:9,color:'#fff8e7',stroke:'#17152a',strokeThickness:2}).setOrigin(.5).setDepth(5);
+      }
+    }
+    for(const o of L.obstructions||[]){
+      const block=this.add.rectangle(o.x+o.w/2,o.y+o.h/2,o.w,o.h,0,0);
+      this.physics.add.existing(block,true);block.setData('id',o.id);this.platforms.add(block);
+      for(let y=o.y;y<o.y+o.h;y+=32)for(let x=o.x;x<o.x+o.w;x+=32){
+        const t=this.add.image(x,y,key,1).setOrigin(0).setDepth(4).setTint(0x9f91a6);
+        t.setCrop(0,0,Math.min(32,o.x+o.w-x),Math.min(32,o.y+o.h-y));
+      }
+      this.add.rectangle(o.x,o.y+o.h-4,o.w,4,0x65465a).setOrigin(0).setDepth(5);
+    }
+    this.lavaBalls=(L.lavaBalls||[]).map(spec=>{
+      const glow=this.add.circle(spec.x,spec.y-3,8,0xffc24a).setDepth(6).setVisible(false);
+      const ball=this.add.circle(spec.x,spec.y-5,10,0xe84419).setStrokeStyle(2,0xffab43).setDepth(8).setVisible(false);
+      const core=this.add.circle(spec.x-2,spec.y-8,4,0xffe36e).setDepth(9).setVisible(false);
+      const warn=this.add.text(spec.x,spec.y-27,'!',{fontFamily:'Courier New',fontSize:'16px',fontStyle:'bold',color:'#ffd166',stroke:'#321420',strokeThickness:2}).setOrigin(.5).setDepth(10).setVisible(false);
+      return {...spec,glow,ball,core,warn,cycle:-1,hit:false};
     });
   }
 
-  spawnPickup(x, y, kind, countTowardCap = true) {
-    if (kind === 'nugget' && countTowardCap) {
-      const { inv, spawned } = recordLevelNuggetSpawn(this.inv, 1);
-      if (spawned <= 0) return null;
-      this.inv = inv;
+  updateLavaBalls(){
+    const t=this.timer.elapsedMs,p=this.player;
+    for(const f of this.lavaBalls||[]){
+      const k=Math.floor((t+f.offset)/f.period),phase=(t+f.offset)%f.period;
+      if(k!==f.cycle){f.cycle=k;f.hit=false;}
+      const warning=phase<850,active=phase>=850&&phase<2000;
+      f.warn.setVisible(warning).setAlpha(.65+.35*Math.sin(phase*.02));
+      f.glow.setVisible(warning);f.ball.setVisible(active);f.core.setVisible(active);
+      if(active){const y=f.y-5-110*Math.sin(Math.PI*(phase-850)/1150);f.ball.setPosition(f.x,y);f.core.setPosition(f.x-2,y-3);
+        if(!f.hit&&Phaser.Geom.Intersects.CircleToRectangle(new Phaser.Geom.Circle(f.x,y,10),new Phaser.Geom.Rectangle(p.body.x,p.body.y,p.body.width,p.body.height))){f.hit=true;this.hurtPlayer(1);}
+      }
     }
-    const sp = this.pickups.create(x, y, kind === 'nugget' ? 'nugget' : 'stick');
-    sp.setData('kind', kind);
-    sp.setBounce(0.25);
-    sp.setVelocityY(-140);
-    sp.body.setCollideWorldBounds(true);
+  }
+
+  spawnPickup(x,y,kind,countTowardCap=true,opts={}){
+    if(kind==='nugget'&&countTowardCap){
+      const limit=this.levelData.companionPickup&&!this.companionRecruited?19:20;
+      if(this.inv.levelNuggetsSpawned>=limit)return null;
+      const {inv,spawned}=recordLevelNuggetSpawn(this.inv,1);if(!spawned)return null;this.inv=inv;
+    }
+    const sp=this.pickups.create(x,y,kind==='nugget'?'nugget':'stick').setDepth(7);
+    sp.setData('kind',kind).setData('id',opts.id||('drop-'+(++this.pickupSerial))).setData('requires',opts.requires||null);
+    sp.setBounce(.2);
+    if(opts.stationary){sp.body.allowGravity=false;sp.setVelocity(0,0);}
+    else{sp.setVelocityY(-115);sp.body.setCollideWorldBounds(true);}
     return sp;
   }
 
-  collectPickup(item) {
-    if (!item || !item.active) return;
-    const kind = item.getData('kind');
-    if (kind === 'nugget') {
-      const res = addNuggets(this.inv, 1);
-      this.inv = res.inv;
-      this.spawnFloatText(item.x, item.y - 10, '+1 NUGGET', '#ffd166');
-    } else {
-      const res = addSticks(this.inv, 1);
-      this.inv = res.inv;
-      this.spawnFloatText(item.x, item.y - 10, '+1 PALO', '#c98a5b');
+  collectPickup(item,via='player'){
+    if(!item||!item.active||!this.allows(item.getData('requires'),via))return;
+    const kind=item.getData('kind'),id=item.getData('id');
+    if(kind==='nugget'){
+      if(this.inv.nuggets>=GAME_CONSTANTS.MAX_NUGGETS_INVENTORY)return;
+      this.inv=addNuggets(this.inv,1).inv;this.award(id,SCORE.nugget);
+      this.spawnFloatText(item.x,item.y-10,'+1 NUGGET','#ffd166');
+    }else{
+      if(this.inv.sticks>=GAME_CONSTANTS.MAX_STICKS)return;
+      this.inv=addSticks(this.inv,1).inv;this.spawnFloatText(item.x,item.y-10,'+1 PALO','#c98a5b');
     }
-    this.rq.sfx.pickup();
-    item.destroy();
+    this.rq.sfx.pickup();item.destroy();
+  }
+
+  allows(req,via='player'){
+    return requiredAbility(req,{...this.companions,parrotRecent:this.parrotRecentMs>0&&this.companions.selected==='parrot'},via);
+  }
+
+  award(id,amount){if(awardScore(this.score,id,amount))return amount;return 0;}
+
+  grantNuggets(amount,x,y,id){
+    const limit=this.levelData.companionPickup&&!this.companionRecruited?19:20;
+    const r=recordLevelNuggetSpawn(this.inv,Math.min(amount,Math.max(0,limit-this.inv.levelNuggetsSpawned)));this.inv=r.inv;
+    const add=addNuggets(this.inv,r.spawned);this.inv=add.inv;
+    for(let i=0;i<add.added;i++)this.award(id+':n'+i,SCORE.nugget);
+    for(let i=add.added;i<r.spawned;i++)this.spawnPickup(x+(i-add.added)*10,y-14,'nugget',false,{id:id+':n'+i});
+    return r.spawned;
+  }
+
+  openChest(c,via='player'){
+    if(c.opened||!this.allows(c.requires,via))return false;
+    c.opened=true;c.sprite.setTexture('chest_open');this.award(c.id,SCORE.chest);
+    const n=this.grantNuggets(c.nuggets,c.x,c.y,c.id);
+    // The first village basket is deliberately non-combat before Dad.
+    if(!(this.levelId===1&&c.planId==='C01'))this.inv=addSticks(this.inv,c.sticks).inv;
+    this.rq.sfx.chest();this.spawnFloatText(c.x,c.y-18,n?('+'+n+' NUGGETS'):'¡COMIDA RESCATADA!','#ffd166');
+    return true;
+  }
+
+  breakCrate(cr,via='player'){
+    if(cr.getData('broken')||!this.allows(cr.getData('requires'),via))return false;
+    cr.setData('broken',true);cr.setTexture('crate_broken');cr.disableBody(true,false);
+    const id=cr.getData('id');this.award(id,SCORE.crate);this.rq.sfx.hit();
+    const n=cr.getData('amount')||1;
+    for(let i=0;i<n;i++)this.spawnPickup(cr.x+(i-(n-1)/2)*13,cr.y-12,cr.getData('drop'),true,{id:id+':drop'+i});
+    this.effect('fx_crate',cr.x,cr.y-15,380);
+    return true;
+  }
+
+  effect(key,x,y,ms=160,flip=false){
+    const q=this.add.image(x,y,key).setDepth(40).setFlipX(flip);
+    this.tweens.add({targets:q,alpha:0,duration:ms,onComplete:()=>q.destroy()});
+    return q;
   }
 
   spawnFloatText(x, y, txt, color = '#ffffff') {
@@ -611,7 +688,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.hudStaminaBg = this.add.rectangle(10, 62, 56, 5, 0x1b142d, 0.85).setOrigin(0, 0.5).setVisible(false);
     this.hudStaminaFill = this.add.rectangle(11, 62, 54, 3, 0x70e000, 1).setOrigin(0, 0.5).setVisible(false);
-    this.hud.add([objBg, this.hudObjText, this.hudCompText, this.hudStaminaBg, this.hudStaminaFill]);
+    this.hudScoreText=this.add.text(310,36,'PTS 000000',{fontFamily:'Courier New',fontSize:'9px',fontStyle:'bold',color:'#ffd166',stroke:'#17152a',strokeThickness:2});
+    this.hud.add([objBg,this.hudObjText,this.hudCompText,this.hudStaminaBg,this.hudStaminaFill,this.hudScoreText]);
 
     // Boss HP bar (only level 6)
     this.hudBossGroup = this.add.container(0, 0).setScrollFactor(0).setDepth(100).setVisible(false);
@@ -631,21 +709,21 @@ export class GameScene extends Phaser.Scene {
   createDialogueUi() {
     this.dialogueBox = this.add.container(0, 0).setScrollFactor(0).setDepth(200).setVisible(false);
     // Compact caption in the free top/bottom screen band rather than over the actors.
-    const bg = this.add.rectangle(240, 0, 410, 48, 0x1b142d, 0.97).setStrokeStyle(2, 0xf4c95d);
-    this.dlgSpeaker = this.add.text(45, -20, '', {
+    const bg = this.add.rectangle(240, 0, 410, 64, 0x1b142d, 0.97).setStrokeStyle(2, 0xf4c95d);
+    this.dlgSpeaker = this.add.text(45, -28, '', {
       fontFamily: '"Courier New", monospace',
       fontSize: '9px',
       fontStyle: 'bold',
       color: '#ffd166',
     });
-    this.dlgText = this.add.text(45, -7, '', {
+    this.dlgText = this.add.text(45, -15, '', {
       fontFamily: '"Courier New", monospace',
       fontSize: '10px',
       color: '#fff8e7',
       wordWrap: { width: 350 },
       lineSpacing: 1,
     });
-    const prompt = this.add.text(436, 17, 'A ▶', {
+    const prompt = this.add.text(436, 25, 'A ▶', {
       fontFamily: '"Courier New", monospace',
       fontSize: '8.5px',
       fontStyle: 'bold',
@@ -688,7 +766,7 @@ export class GameScene extends Phaser.Scene {
       strokeThickness: 2,
     }).setOrigin(0.5).setVisible(Boolean(this.rq.platform?.isUpdateReady?.()));
     this.pauseUpdateBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-      this.rq.platform?.applyUpdateAndReload?.('20');
+      this.rq.platform?.applyUpdateAndReload?.('21');
     });
     this.pauseContainer.add([dim, box, title, ...this.pauseItems, verText, this.pauseUpdateBtn]);
   }
@@ -728,7 +806,7 @@ export class GameScene extends Phaser.Scene {
     }
     const screenY = this.player.y - this.cameras.main.scrollY;
     // Level 1's characters are near ground. Other conversations choose the opposite band.
-    this.dialogueBox.y = screenY < 120 ? 241 : (this.bossState ? 91 : 72);
+    this.dialogueBox.y = screenY < 120 ? 236 : (this.bossState ? 91 : 72);
     this.physics.world.pause();
     this.dlgSpeaker.setText(this.activeDialogue.speaker);
     this.dlgText.setText(this.activeDialogue.text);
@@ -859,6 +937,7 @@ export class GameScene extends Phaser.Scene {
     this.invulnMs = Math.max(0, this.invulnMs - dt);
     this.attackCooldownMs = Math.max(0, this.attackCooldownMs - dt);
     this.attackAnimMs = Math.max(0, this.attackAnimMs - dt);
+    this.respawnGraceMs=Math.max(0,this.respawnGraceMs-dt);this.parrotRecentMs=Math.max(0,this.parrotRecentMs-dt);this.hintMs=Math.max(0,this.hintMs-dt);
 
     // Check Konami strictly at start of level before travelling
     this.checkKonami(input);
@@ -871,6 +950,7 @@ export class GameScene extends Phaser.Scene {
         this.catActionTarget = null;
         this.parrotPeckMs = 0;
         this.companions = cycleCompanion(this.companions, input.pressed('up') ? -1 : 1);
+        this.syncCompanionVisibility();
       }
     }
     }
@@ -914,12 +994,16 @@ export class GameScene extends Phaser.Scene {
 
     // Companion abilities (X)
     const holdingParrotFly = input.down('x') && this.companions.selected === 'parrot' && this.companions.unlocked.parrot;
+    const wasFlying=this.companions.parrotFlying;
     this.companions = updateCompanionTimers(this.companions, dt, holdingParrotFly, onGround);
     if (this.companions.parrotFlying) {
-      this.player.setVelocityY(Math.max(this.player.body.velocity.y - 45, -135));
-      if (this.attackCooldownMs <= 0 && input.pressed('y')) {
-        this.performAttack('parrot');
-      }
+      this.parrotRecentMs=1100;
+      // Strong enough for the approved exclusive flight ledges in a shorter burst.
+      this.player.setVelocityY(Math.max(this.player.body.velocity.y - 55, -180));
+    } else if(wasFlying && this.companions.parrotExhausted){
+      // Release the player immediately; gravity acts on a non-upward velocity.
+      this.player.setVelocityY(Math.max(0,this.player.body.velocity.y));
+      this.parrotGripLine?.setVisible(false);
     }
 
     if (input.pressed('x')) {
@@ -937,7 +1021,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Attack on Y tap ONLY when not just starting/holding sprint
-    if (input.pressed('y') && !intent.sprinting && this.attackCooldownMs <= 0) {
+    if (input.pressed('y') && !intent.sprinting && !this.companions.parrotFlying && this.attackCooldownMs <= 0) {
       this.performAttack(this.companions.dogMounted ? 'dog' : 'stick');
     }
 
@@ -946,178 +1030,111 @@ export class GameScene extends Phaser.Scene {
     this.updateParallax();
     this.updateFollowers(dt);
     this.updateWorldInteractions();
+    this.updateHazards();
+    this.updateLavaBalls();
     this.updateEnemies(dt);
     this.updateBoss(dt);
     this.updateCatClaws();
 
     // Fall into pit -> respawn from checkpoint (timer keeps running!)
-    if (this.player.y > this.levelData.worldHeight + 48) {
+    if (this.respawnGraceMs<=0 && this.player.y > this.levelData.worldHeight + 48) {
       this.handleDeath();
     }
 
     this.updateHud();
   }
 
-  handleCompanionAction() {
-    const sel = this.companions.selected;
-    if (!sel) return;
-    if (sel === 'dog') {
-      this.companions = toggleDogMount(this.companions);
-      this.syncCompanionVisibility();
-      this.rq.sfx.dogBark();
-      this.spawnFloatText(
-        this.player.x,
-        this.player.y - 24,
-        this.companions.dogMounted ? '¡A CABALLO!' : 'PIE A TIERRA',
-        '#ffe082'
-      );
-    } else if (sel === 'cat' && this.companions.catCooldownMs <= 0) {
-      this.companions.catCooldownMs = 450;
-      this.rq.sfx.catMeow();
-      // Check for nearby/high pickup to visibly leap & retrieve
-      let fetchItem = null;
-      let bestDist = 165;
-      this.pickups.getChildren().forEach((item) => {
-        const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, item.x, item.y);
-        if (d < bestDist) {
-          bestDist = d;
-          fetchItem = item;
-        }
-      });
-      if (fetchItem) {
-        this.catActionMs = 460;
-        this.catActionTarget = { x: fetchItem.x, y: fetchItem.y + 8, mode: 'fetch' };
-        this.catSprite.setFlipX(fetchItem.x < this.catSprite.x);
-        this.pickups.getChildren().forEach((item) => {
-          if (Phaser.Math.Distance.Between(this.player.x, this.player.y, item.x, item.y) < 165) {
-            this.tweens.add({ targets: item, x: this.player.x, y: this.player.y, duration: 280, delay: 90 });
-          }
-        });
-      } else {
-        this.catActionMs = 360;
-        this.catActionTarget = { x: this.player.x + this.facing * 28, y: this.player.y + 12, mode: 'scratch' };
-        this.catSprite.setFlipX(this.facing < 0);
-      }
-      this.catSprite.play('cat-scratch', true);
-      // Ranged scratch projectile from the cat's lunge side
-      const claw = this.catClaws.create(this.player.x + this.facing * 22, this.player.y - 4, 'stick');
-      claw.setTint(0xffb703);
-      claw.setDisplaySize(14, 6);
-      claw.setVelocityX(this.facing * 290);
-      this.time.delayedCall(650, () => claw.destroy());
+  handleCompanionAction(){
+    const sel=this.companions.selected;if(!sel)return;
+    if(sel==='dog'){
+      this.companions=toggleDogMount(this.companions);this.syncCompanionVisibility();this.rq.sfx.dogBark();
+      this.spawnFloatText(this.player.x,this.player.y-24,this.companions.dogMounted?'¡A CABALLO!':'PIE A TIERRA','#ffe082');return;
     }
-  }
-
-  performAttack(source = 'stick') {
-    let dmg = computePlayerAttackDamage(this.inv, source);
-    if (source === 'stick') {
-      const res = useStickHit(this.inv);
-      // With no sticks, do not animate, play attack audio, create a hitbox or damage anything.
-      if (!res.used) {
-        this.attackCooldownMs = 260;
-        this.spawnFloatText(this.player.x, this.player.y - 26, 'SIN PALOS', '#ffd166');
-        return false;
-      }
-      this.inv = res.inv;
-      dmg = res.damage;
-      if (res.brokeStick) {
-        this.spawnFloatText(this.player.x, this.player.y - 26, 'PALO ROTO', '#ff9f1c');
-      }
-    }
-    this.attackCooldownMs = 260;
-    this.attackAnimMs = 190;
-    this.rq.sfx.attack();
-    if (source === 'parrot' && this.parrotSprite && this.parrotSprite.visible) {
-      this.parrotPeckMs = 260;
-      this.rq.sfx.parrotChirp();
-      this.parrotSprite.play('parrot-peck', true);
-    }
-
-    const reachX = source === 'dog' ? 42 : (this.inv.diamondActive ? 46 : 36);
-    const hitX = this.player.x + this.facing * reachX * 0.65;
-    const hitY = this.player.y;
-    const hitBox = new Phaser.Geom.Rectangle(hitX - 24, hitY - 22, 48, 44);
-
-    // Visual slash flash
-    const slashCol = this.inv.diamondActive ? 0x6df2ff : 0xfff3b0;
-    const slash = this.add.ellipse(hitX, hitY, this.inv.diamondActive ? 34 : 24, 18, slashCol, 0.75);
-    this.tweens.add({ targets: slash, alpha: 0, scaleX: 1.4, duration: 130, onComplete: () => slash.destroy() });
-
-    // Break crates
-    this.crates.getChildren().forEach((cr) => {
-      if (cr.getData('broken')) return;
-      if (Phaser.Geom.Rectangle.Contains(hitBox, cr.x, cr.y)) {
-        cr.setData('broken', true);
-        cr.setTexture('crate_broken');
-        cr.disableBody(true, false);
-        this.rq.sfx.hit();
-        this.spawnPickup(cr.x, cr.y - 10, cr.getData('drop'), true);
-      }
+    if(sel!=='cat'||this.companions.catCooldownMs>0)return;
+    this.companions.catCooldownMs=450;this.rq.sfx.catMeow();
+    const near=(x,y,r=245)=>Math.abs(x-this.player.x)<150&&Phaser.Math.Distance.Between(this.player.x,this.player.y,x,y)<r;
+    const fetches=[];
+    this.pickups.getChildren().forEach(item=>{
+      if(item.active&&this.allows(item.getData('requires'),'cat')&&near(item.x,item.y,item.getData('requires')?245:165))fetches.push({x:item.x,y:item.y,fn:()=>this.collectPickup(item,'cat')});
     });
+    this.chests.forEach(c=>{if(!c.opened&&c.requires?.includes('cat')&&near(c.x,c.y))fetches.push({x:c.x,y:c.y,fn:()=>this.openChest(c,'cat')});});
+    this.crates.getChildren().forEach(cr=>{if(!cr.getData('broken')&&cr.getData('requires')?.includes('cat')&&near(cr.x,cr.y))fetches.push({x:cr.x,y:cr.y,fn:()=>this.breakCrate(cr,'cat')});});
+    const bat=this.enemies.find(e=>e.alive&&e.family==='alasombra'&&near(e.sprite.x,e.sprite.y,150));
+    if(fetches.length){
+      const target=fetches[0];this.catActionMs=580;this.catActionTarget={x:target.x,y:target.y,mode:'fetch'};
+      this.catSprite.setFlipX(target.x<this.catSprite.x);
+      this.time.delayedCall(260,()=>{fetches.forEach(f=>f.fn());});
+    }else if(bat){
+      this.catActionMs=420;this.catActionTarget={x:bat.sprite.x,y:bat.sprite.y,mode:'scratch'};
+      this.time.delayedCall(160,()=>{if(bat.alive)this.damageEnemy(bat,computePlayerAttackDamage(this.inv,'cat'),'cat');});
+    }else{
+      this.catActionMs=360;this.catActionTarget={x:this.player.x+this.facing*30,y:this.player.y+12,mode:'scratch'};
+    }
+    this.catSprite.play('cat-scratch',true);
+    const claw=this.catClaws.create(this.player.x+this.facing*22,this.player.y-4,'fx_slash');
+    claw.setTint(0xffb703).setDisplaySize(14,8).setVelocityX(this.facing*290);
+    this.time.delayedCall(650,()=>{if(claw.active)claw.destroy();});
+  }
 
-    // Hit enemies
-    this.enemies.forEach((e) => {
-      if (!e.alive) return;
-      if (Phaser.Geom.Rectangle.Contains(hitBox, e.sprite.x, e.sprite.y)) {
-        this.damageEnemy(e, dmg);
-      }
+  performAttack(source='stick'){
+    if(source==='parrot')return false;
+    let dmg=computePlayerAttackDamage(this.inv,source);
+    if(source==='stick'){
+      const res=useStickHit(this.inv);
+      if(!res.used){this.attackCooldownMs=260;this.spawnFloatText(this.player.x,this.player.y-26,'SIN PALOS','#ffd166');return false;}
+      this.inv=res.inv;dmg=res.damage;if(res.brokeStick)this.spawnFloatText(this.player.x,this.player.y-26,'PALO ROTO','#ff9f1c');
+    }
+    this.attackSource=source;this.attackCooldownMs=260;this.attackAnimMs=190;this.rq.sfx.attack();
+    const reach=source==='dog'?43:this.inv.diamondActive?46:36;
+    const hitX=this.player.x+this.facing*reach*.65,hitY=this.player.y;
+    const hitBox=new Phaser.Geom.Rectangle(hitX-24,hitY-24,48,48);
+    const intersects=body=>body&&Phaser.Geom.Intersects.RectangleToRectangle(hitBox,new Phaser.Geom.Rectangle(body.x,body.y,body.width,body.height));
+    this.effect(this.inv.diamondActive?'fx_diamond':'fx_slash',hitX,hitY,170,this.facing<0);
+    this.crates.getChildren().forEach(cr=>{if(intersects(cr.body)||Phaser.Geom.Rectangle.Contains(hitBox,cr.x,cr.y-12))this.breakCrate(cr);});
+    this.enemies.forEach(e=>{if(e.alive&&intersects(e.sprite.body))this.damageEnemy(e,dmg,source);});
+    if(this.bossSprite&&this.bossState&&!this.bossState.defeated&&intersects(this.bossSprite.body))this.hitBoss(dmg,source);
+    return true;
+  }
+
+  damageEnemy(e,dmg,source='stick'){
+    if(!e.alive||e.hurtMs>0)return;
+    dmg=effectiveDamage(dmg,e.family,source);e.hp-=dmg;e.hurtMs=230;e.sprite.setTint(0xffffff);
+    this.rq.sfx.hit();this.spawnFloatText(e.sprite.x,e.sprite.y-18,'-'+dmg,'#ffd166');this.effect('fx_hurt',e.sprite.x,e.sprite.y,180);
+    if(e.hp<=0){
+      e.alive=false;this.award(e.id,e.points);this.rq.sfx.enemyDefeat();
+      if(e.sprite.body)e.sprite.body.enable=false;
+      e.sprite.setVelocity(0,0);e.sprite.play(e.type+'-defeat',true);
+      for(let i=0;i<e.nuggets;i++)this.spawnPickup(e.sprite.x+i*12,e.sprite.y-12,'nugget',true,{id:e.id+':n'+i});
+      if(!e.nuggets)this.spawnPickup(e.sprite.x,e.sprite.y-8,'stick',true,{id:e.id+':stick'});
+      this.spawnFloatText(e.sprite.x,e.sprite.y-30,'+'+e.points+' PTS','#90f1ff');
+      this.time.delayedCall(390,()=>{if(e.sprite.active)e.sprite.destroy();});
+    }else{e.sprite.play(e.type+'-hurt',true);e.sprite.setVelocityX(0);}
+  }
+
+  hitBoss(dmg,source='stick'){
+    if(!this.bossState||this.bossState.defeated)return;
+    // Open recovery windows let four ordinary sticks beat all 36 HP; no secret needed.
+    if(source==='stick'&&!this.inv.diamondActive&&this.bossState.currentAction==='recover')dmg*=2;
+    const res=damageBoss(this.bossState,dmg);this.bossState=res.boss;if(!res.hit)return;
+    this.rq.sfx.hit();this.bossSprite.play('boss-hurt',true);
+    this.spawnFloatText(this.bossSprite.x,this.bossSprite.y-42,'-'+dmg,'#ffd166');
+    this.bossState.newThresholds.forEach(t=>{
+      for(let i=0;i<3;i++)this.spawnPickup(4190+i*50,this.levelData.goalY-28,'nugget',true,{id:'boss-'+t+'-'+i,stationary:true});
+      this.spawnFloatText(this.bossSprite.x,this.bossSprite.y-60,'¡3 NUGGETS!','#ffd166');
     });
-
-    // Hit boss
-    if (this.bossSprite && this.bossState && !this.bossState.defeated) {
-      if (Phaser.Geom.Rectangle.Contains(hitBox, this.bossSprite.x, this.bossSprite.y)) {
-        this.hitBoss(dmg);
-      }
+    if(this.bossState.phaseChanged){this.spawnFloatText(this.bossSprite.x,this.bossSprite.y-58,'¡FASE '+this.bossState.phase+'!','#ff8fa3');this.cameras.main.shake(220,.01);}
+    if(this.bossState.phase>=2&&!this.guardSummoned){
+      this.guardSummoned=true;const guard=this.levelData.enemies.find(e=>e.conditional);
+      if(guard){this.spawnFloatText(guard.x,guard.y-70,'¡GUARDIA!','#ffd166');this.time.delayedCall(850,()=>{if(!this.bossState.defeated)this.spawnEnemy(guard);});}
     }
-  }
-
-  damageEnemy(e, dmg) {
-    e.hp -= dmg;
-    e.hurtMs = 180;
-    e.sprite.setTint(0xffffff);
-    this.rq.sfx.hit();
-    this.spawnFloatText(e.sprite.x, e.sprite.y - 18, `-${dmg}`, this.inv.diamondActive ? '#6df2ff' : '#ffd166');
-    if (e.hp <= 0) {
-      e.alive = false;
-      this.rq.sfx.enemyDefeat();
-      this.spawnPickup(e.sprite.x, e.sprite.y - 8, Math.random() < 0.65 ? 'nugget' : 'stick', true);
-      this.tweens.add({
-        targets: e.sprite,
-        alpha: 0,
-        scaleY: 0.2,
-        duration: 200,
-        onComplete: () => e.sprite.destroy(),
-      });
-    }
-  }
-
-  hitBoss(dmg) {
-    const res = damageBoss(this.bossState, dmg);
-    this.bossState = res.boss;
-    if (!res.hit) return;
-    this.rq.sfx.hit();
-    this.bossSprite.play('boss-hurt', true);
-    this.spawnFloatText(this.bossSprite.x, this.bossSprite.y - 42, `-${dmg}`, this.inv.diamondActive ? '#6df2ff' : '#ffd166');
-    if (this.bossState.phaseChanged) {
-      this.spawnFloatText(this.bossSprite.x, this.bossSprite.y - 58, `¡FASE ${this.bossState.phase}!`, '#ff8fa3');
-      this.cameras.main.shake(220, 0.01);
-    }
-    if (this.bossState.defeated) {
-      this.rq.sfx.victory();
-      this.bossProjectiles.clear(true, true);
-      this.tweens.add({
-        targets: this.bossSprite,
-        alpha: 0,
-        y: this.bossSprite.y - 24,
-        duration: 600,
-        onComplete: () => this.bossSprite.destroy(),
-      });
-      this.enqueueDialogue([
-        { speaker: 'PAPÁ', text: '¡Lo lograste, Roque! ¡Recuperamos toda la comida!' },
-      ]);
-      this.time.delayedCall(650, () => {
-        if (!this.levelComplete) this.completeLevel();
-      });
+    if(this.bossState.defeated){
+      this.award('boss',1000);this.rq.sfx.victory();this.bossProjectiles.clear(true,true);
+      this.bossSprite.body.enable=false;this.bossSprite.setVelocity(0,0).play('boss-defeat',true);
+      this.enemies.filter(e=>e.conditional&&e.alive).forEach(e=>{e.alive=false;e.sprite.destroy();});
+      const food=this.levelData.recoveredFood;
+      if(food)this.recoveredFood=this.add.image(food.x,food.y,'basket_full').setOrigin(.5,1).setDepth(6);
+      this.enqueueDialogue([{speaker:'PAPÁ',text:'¡Lo lograste, Roque! ¡Recuperamos toda la comida!'}]);
+      // Finish at the actual marked gate, after collecting the banquet.
     }
   }
 
@@ -1140,12 +1157,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   handleDeath() {
+    if(this.respawnGraceMs>0)return;
     this.deathCount += 1;
-    // Unlimited retry from checkpoint; timer continues! Diamond gear resets on death.
-    this.inv = resetAfterDeath(this.inv);
-    this.player.setPosition(this.checkpoint.x, this.checkpoint.y);
-    this.player.setVelocity(0, 0);
+    this.inv = resetAfterDeath(this.inv);this.konami={...this.konami,lockedOut:true};
+    const mounted=Boolean(this.companions.dogMounted);
+    this.companions={...this.companions,parrotFlying:false,parrotExhausted:false,parrotStaminaMs:GAME_CONSTANTS.PARROT_FLIGHT_MAX_MS};this.parrotRecentMs=0;
+    // Update the actual texture/body before positioning. Bottom must be above support,
+    // not below ground even when the taller mount sprite is currently selected.
+    this._lastMountedState=null;this.syncPlayerMountBody();
+    const dest=safeRespawn(this.levelData,this.checkpoint,mounted);
+    this.player.setPosition(dest.x,dest.y);this.player.body.reset(dest.x,dest.y);this.player.setVelocity(0,0);
+    this.player.body.prev.copy(this.player.body.position);
+    this.coyoteMs=0;this.jumpBufferMs=0;this.respawnGraceMs=350;
     this.invulnMs = 1500;
+    this.cameras.main.centerOn(dest.x,dest.y);
     this.spawnFloatText(this.player.x, this.player.y - 24, 'DESDE CHECKPOINT', '#ffd166');
   }
 
@@ -1153,7 +1178,7 @@ export class GameScene extends Phaser.Scene {
     this.syncPlayerMountBody();
     const mounted = Boolean(this.companions.dogMounted);
     if (this.playerShadow) {
-      const sy = this.getSurfaceYAt(this.levelData, this.player.x);
+      const sy = this.getSurfaceYAt(this.levelData, this.player.x,this.player.body.bottom);
       const footY = this.player.body.bottom;
       const lift = Math.max(0, sy - footY);
       this.playerShadow.setPosition(this.player.x, Math.min(sy + 4, footY + 4));
@@ -1177,6 +1202,10 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.player.play(`${tex}-idle`, true);
     }
+    if(this.swordOverlay){
+      this.swordOverlay.setVisible(this.inv.diamondActive&&this.attackAnimMs>0&&this.attackSource==='stick');
+      if(this.swordOverlay.visible)this.swordOverlay.setTexture(mounted?'sword_mount':onGround?'sword_attack':'sword_jump').setFlipX(this.facing<0).setPosition(this.player.x+this.facing*20,this.player.y-3);
+    }
   }
 
   updateParallax() {
@@ -1196,7 +1225,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.dogSprite.visible) {
       this.dogSprite.x = Phaser.Math.Linear(this.dogSprite.x, px - this.facing * 26, 0.12);
-      const dsy = this.getSurfaceYAt(this.levelData, this.dogSprite.x);
+      const dsy = this.getSurfaceYAt(this.levelData,this.dogSprite.x,this.player.body.bottom);
       this.dogSprite.setOrigin(0.5, 1);
       this.dogSprite.y = Phaser.Math.Linear(this.dogSprite.y, dsy + 5, 0.22);
       this.dogSprite.setFlipX(this.facing < 0);
@@ -1212,7 +1241,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.catActionTarget = null;
         this.catSprite.x = Phaser.Math.Linear(this.catSprite.x, px - this.facing * 46, 0.1);
-        const csy = this.getSurfaceYAt(this.levelData, this.catSprite.x);
+        const csy = this.getSurfaceYAt(this.levelData,this.catSprite.x,this.player.body.bottom);
         this.catSprite.y = Phaser.Math.Linear(this.catSprite.y, csy + 5, 0.22);
         this.catSprite.setFlipX(this.facing < 0);
         this.catSprite.play(Math.abs(this.player.body.velocity.x) > 10 ? 'cat-walk' : 'cat-idle', true);
@@ -1268,7 +1297,7 @@ export class GameScene extends Phaser.Scene {
     const tutorials = {
       dog: 'X: monta o baja. Y: mordida. B: salta más alto.',
       cat: 'X: rasguño a distancia y recoge objetos altos.',
-      parrot: 'Mantén X: vuela por poco tiempo. Y: picotazo en vuelo.',
+      parrot: 'Mantén X: vuela por poco tiempo. Suelta X y aterriza para recargar.',
     };
     this.recruitingType = cp.type;
     this.companionPickupTag.setVisible(false);
@@ -1377,114 +1406,133 @@ export class GameScene extends Phaser.Scene {
     this.rq.sfx.checkpoint();
   }
 
-  updateWorldInteractions() {
-    const L = this.levelData;
-
-    // Checkpoint activation
-    if (!this.checkpoint.reached && Math.abs(this.player.x - L.checkpointX) < 34) {
-      this.checkpoint = { x: L.checkpointX, y: L.groundY - 44, reached: true };
-      this.checkpointSprite.setTexture('checkpoint_on');
-      this.rq.sfx.checkpoint();
-      this.spawnFloatText(L.checkpointX, L.groundY - 44, 'CHECKPOINT', '#ffd166');
+  updateWorldInteractions(){
+    const L=this.levelData;
+    if(!this.checkpoint.reached&&Math.abs(this.player.x-L.checkpointX)<34&&Math.abs(this.player.body.bottom-L.checkpointY)<55&&(!L.companionPickup||this.companionRecruited)&&(!L.hasDadHalfway||this.dadTalked)){
+      this.checkpoint={x:L.checkpointX,y:L.checkpointY-21,surfaceY:L.checkpointY,reached:true};this.checkpointSprite.setTexture('checkpoint_on');
+      this.rq.sfx.checkpoint();this.spawnFloatText(L.checkpointX,L.checkpointY-44,'CHECKPOINT','#ffd166');
     }
-
-    // Level 1 Dad halfway lesson
-    if (L.hasDadHalfway && !this.dadTalked && this.dadSprite && Math.abs(this.player.x - this.dadSprite.x) < 48) {
-      this.dadTalked = true;
-      this.inv = addNuggets(this.inv, 4).inv;
-      this.inv = addSticks(this.inv, 3).inv;
-      this.rq.sfx.pickup();
-      this.enqueueDialogue([
-        { speaker: 'PAPÁ', text: 'Hola, Roque. Para pelear con los monstruos, toma estos nuggets y estos palos.' },
-        { speaker: 'PAPÁ', text: 'Y: Atacar  •  A: Curar con nugget' },
-      ]);
+    if(L.hasDadHalfway&&!this.dadTalked&&this.dadSprite&&Math.abs(this.player.x-this.dadSprite.x)<48){
+      this.dadTalked=true;this.grantNuggets(L.dad.nuggets,L.dad.x,L.dad.y,'dad');this.inv=addSticks(this.inv,L.dad.sticks).inv;this.rq.sfx.pickup();
+      this.dadSprite.setFlipX(this.player.x<this.dadSprite.x).play('dad-sack',true);
+      this.enqueueDialogue([{speaker:'PAPÁ',text:'Roque, guardé estos nuggets para que te den fuerza en tu camino. Además, toma estos palos para que te ayuden a pelear contra los monstruos.'},{speaker:'PAPÁ',text:'Y: Atacar  •  A: Curar con nugget'}]);return;
     }
-
-    // Companion recruitment: a short conversation, a visible gift, then the lesson.
-    if (L.companionPickup && !this.companionRecruited && !this.recruitingType && this.companionPickupSprite) {
-      const cp = L.companionPickup;
-      const ground = this.getSurfaceYAt(L, cp.x);
-      if (Math.abs(this.player.x - cp.x) < 42 && Math.abs(this.player.body.bottom - ground) < 48) {
-        this.beginCompanionRecruitment(cp);
-        if (this.recruitingType) return;
-      }
+    if(L.companionPickup&&!this.companionRecruited&&!this.recruitingType&&this.companionPickupSprite){
+      const cp=L.companionPickup;
+      if(Math.abs(this.player.x-cp.x)<42&&Math.abs(this.player.body.bottom-cp.y)<58){this.beginCompanionRecruitment(cp);if(this.recruitingType)return;}
     }
-
-    // Optional food chests (generous touch radius for child-friendly play)
-    this.chests.forEach((c) => {
-      if (c.opened) return;
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, c.x, c.y) < 42) {
-        c.opened = true;
-        c.sprite.setTexture('chest_open');
-        this.inv = addNuggets(this.inv, c.nuggets).inv;
-        this.inv = addSticks(this.inv, c.sticks).inv;
-        this.rq.sfx.chest();
-        this.spawnFloatText(c.x, c.y - 18, `+${c.nuggets} NUGGETS`, '#ffd166');
+    this.villagerSprites.forEach((v,i)=>{
+      if(Math.abs(v.sprite.x-this.player.x)<45&&this.time.now>v.nextAt){
+        v.nextAt=this.time.now+2600;const msg=v.sad?['¡La comida!','¡Ayuda!','T_T'][i%3]:'¡Ánimo, Roque!';
+        this.spawnFloatText(v.sprite.x,v.sprite.y-v.sprite.height-6,msg,'#fff8e7');
+        if(v.key!=='villager')v.sprite.play(v.key+(v.sad?'-talk':'-happy'),true);
+        this.time.delayedCall(700,()=>{if(v.sprite.active&&v.key!=='villager')v.sprite.play(v.key+(v.sad?'-sad':'-happy'),true);});
       }
     });
-
-    // Goal gate (non-boss levels)
-    if (!L.isBossLevel && Math.abs(this.player.x - L.goalX) < 34) {
-      this.completeLevel();
+    this.chests.forEach(c=>{
+      if(!c.opened&&Phaser.Math.Distance.Between(this.player.x,this.player.y,c.x,c.y)<42)this.openChest(c);
+    });
+    if(Math.abs(this.player.x-L.goalX)<34&&Math.abs(this.player.body.bottom-L.goalY)<75){
+      if(L.hasDadHalfway&&!this.dadTalked){if(this.hintMs<=0){this.spawnFloatText(this.player.x,this.player.y-36,'¡BUSCA A PAPÁ!','#ffd166');this.hintMs=2200;}return;}
+      if(L.companionPickup&&!this.companionRecruited){if(this.hintMs<=0){this.spawnFloatText(this.player.x,this.player.y-36,'¡BUSCA A TU AMIGO!','#ffd166');this.hintMs=2200;}return;}
+      if(!L.isBossLevel||this.bossState?.defeated)this.completeLevel();
     }
   }
 
-  updateEnemies(dt) {
-    this.enemies.forEach((e) => {
-      if (!e.alive) return;
-      if (e.hurtMs > 0) {
-        e.hurtMs -= dt;
-        if (e.hurtMs <= 0) e.sprite.clearTint();
-      }
-      e.sprite.setVelocityX(e.dir * 52);
-      e.sprite.setFlipX(e.dir < 0);
-      if (e.sprite.x > e.startX + e.patrol) e.dir = -1;
-      if (e.sprite.x < e.startX - e.patrol) e.dir = 1;
+  updateHazards(){
+    if(this.respawnGraceMs>0)return;
+    const L=this.levelData,p=this.player;
+    for(const h of L.hazards){
+      if(p.x<h.x||p.x>h.x+h.w)continue;
+      if(h.kind==='spikes'){if(p.body.bottom>=h.y-10&&p.body.bottom<h.y+14&&p.body.velocity.y>=0)this.hurtPlayer(1);}
+      else if(p.body.bottom>h.y+5&&p.y>=h.y-10){this.handleDeath();return;}
+    }
+    const g=L.specialCrossing;
+    if(g&&p.x>g.x+10&&p.x<g.x+g.w-10&&!this.allows(g.requires)){
+      // Approved final gap has no lower net and requires mount or flight.
+      if(this.hintMs<=0){this.spawnFloatText(p.x,p.y-30,'¡PERRO O PERICO!','#ffd166');this.hintMs=1700;}
+      p.setVelocityX(0);p.setVelocityY(Math.max(120,p.body.velocity.y));
+    }
+  }
 
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, e.sprite.x, e.sprite.y) < 24) {
-        this.hurtPlayer(1);
+  spawnEnemy(e){
+    const fly=e.family==='alasombra';const large=e.family==='iron';
+    const sp=this.physics.add.sprite(e.x,e.y-(fly?0:large?24:e.family==='crocon'?20:e.family==='rojil'?18:22),e.type).setDepth(8);
+    const dims={crocon:[34,25],alasombra:[28,22],rojil:[30,23],iron:[26,39]};
+    const [w,h]=dims[e.family]||[24,34];
+    sp.body.setSize(w,h).setOffset((sp.width-w)/2,sp.height-h-1);
+    sp.setCollideWorldBounds(true);sp.body.allowGravity=!fly;
+    sp.play(e.type+'-walk');
+    if(!fly)this.physics.add.collider(sp,this.platforms);
+    this.enemies.push({...e,sprite:sp,startX:e.x,startY:sp.y,dir:e.flip?-1:1,maxHp:e.hp,alive:true,hurtMs:0,action:createEnemyAction()});
+    return sp;
+  }
+
+  updateEnemies(dt){
+    this.enemies.forEach(e=>{
+      if(!e.alive)return;
+      if(e.hurtMs>0){e.hurtMs-=dt;if(e.hurtMs<=0){e.sprite.clearTint();e.action={phase:'recover',remaining:300,changed:true,hit:true};}else return;}
+      const sp=e.sprite,rule=getEnemyRule(e),fly=e.family==='alasombra';
+      const dx=this.player.x-sp.x,dy=this.player.y-sp.y;
+      const near=Math.abs(dx)<rule.range&&Math.abs(dy)<(fly?133:65);
+      e.action=tickEnemyAction(e.action,rule,dt,near);const a=e.action;
+      const guardBlock=e.conditional&&this.bossState?.currentAction==='strike';
+      if(a.phase==='patrol'){
+        if(sp.x>= (e.patrolMax??e.startX+e.patrol))e.dir=-1;
+        if(sp.x<= (e.patrolMin??e.startX-e.patrol))e.dir=1;
+        sp.setVelocityX(rule.speed*e.dir);
+        if(fly)sp.setVelocityY((e.startY+Math.sin(this.time.now*.004)*9-sp.y)*6);
+        sp.play(e.type+'-walk',true);
+      }else if(a.phase==='warn'){
+        e.dir=dx>=0?1:-1;sp.setVelocity(0,fly?(e.startY-sp.y)*5:sp.body.velocity.y);
+        sp.play(e.type+'-warn',true);if(a.changed)this.effect('fx_warn',sp.x,sp.y-sp.height/2,rule.warn);
+      }else if(a.phase==='attack'){
+        let speed=rule.speed*(e.family==='bravon'||e.family==='rojil'?2.0:1.1);
+        if(e.family==='salton'&&a.changed&&sp.body.blocked.down)sp.setVelocityY(-240);
+        if(fly){sp.setVelocityX(Phaser.Math.Clamp(dx*3,-140,140));sp.setVelocityY(Phaser.Math.Clamp(dy*4,-125,145));}
+        else sp.setVelocityX(e.dir*speed);
+        sp.play(e.type+'-attack',true);
+        if(!a.hit&&!guardBlock&&Math.abs(dx)<(e.family==='rojil'?34:28)&&Math.abs(dy)<34){a.hit=true;this.hurtPlayer(1);}
+      }else{
+        sp.setVelocityX(0);if(fly)sp.setVelocityY((e.startY-sp.y)*6);
+        sp.play(e.type+'-recover',true);
       }
+      // Patrol bounds derived from the approved support; never run off a ledge.
+      if(!fly&&e.patrolMin!==undefined&&e.patrolMax!==undefined){
+        if(sp.x<e.patrolMin){sp.x=e.patrolMin;sp.setVelocityX(0);}
+        if(sp.x>e.patrolMax){sp.x=e.patrolMax;sp.setVelocityX(0);}
+      }else if(fly){sp.x=Phaser.Math.Clamp(sp.x,e.startX-90,e.startX+90);}
+      sp.setFlipX(e.dir<0);
     });
   }
 
-  updateBoss(dt) {
-    if (!this.bossSprite || !this.bossState || this.bossState.defeated) return;
-    const arenaActive = this.player.x > 3460;
-    this.hudBossGroup.setVisible(arenaActive);
-    if (!arenaActive) return;
-    if (this.rq.sfx.currentSlot !== 'boss') {
-      this.rq.sfx.playMusic('boss');
-    }
-
-    this.bossState = tickBossState(this.bossState, dt);
-    const cfg = BOSS_PHASES[this.bossState.phase];
-    const dx = this.player.x - this.bossSprite.x;
-    const dir = dx >= 0 ? 1 : -1;
-    this.bossSprite.setFlipX(dir > 0);
-    this.bossSprite.setVelocityX(dir * cfg.speed * (this.bossState.currentAction === 'charge' ? 1.4 : 0.8));
-
-    if ((this.bossState.currentAction === 'hop' || this.bossState.currentAction === 'slam') && this.bossSprite.body.blocked.down) {
-      this.bossSprite.setVelocityY(cfg.jumpVel);
-      this.bossSprite.play('boss-slam', true);
-    }
-
-    if (
-      (this.bossState.currentAction === 'shockwave' || this.bossState.currentAction === 'barrage') &&
-      Math.random() < 0.025
-    ) {
-      const orb = this.bossProjectiles.create(this.bossSprite.x, this.bossSprite.y + 8, 'nugget');
-      orb.setTint(0xc77dff);
-      orb.setVelocityX(dir * (160 + this.bossState.phase * 30));
-      this.time.delayedCall(2200, () => orb.destroy());
-    }
-
-    if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.bossSprite.x, this.bossSprite.y) < 42) {
-      this.hurtPlayer(1);
-    }
-
-    const ratio = this.bossState.hp / this.bossState.maxHp;
-    this.hudBossFill.width = Math.max(0, 206 * ratio);
-    this.hudBossName.setText(`${cfg.name.toUpperCase()} — FASE ${this.bossState.phase}`);
+  updateBoss(dt){
+    if(!this.bossSprite||!this.bossState||this.bossState.defeated)return;
+    const arenaActive=this.player.x>=3790;this.hudBossGroup.setVisible(arenaActive);
+    if(!arenaActive){this.bossSprite.setVelocityX(0);return;}
+    if(this.rq.sfx.currentSlot!=='boss')this.rq.sfx.playMusic('boss');
+    this.bossState=tickBossState(this.bossState,dt);const b=this.bossState,cfg=BOSS_PHASES[b.phase],sp=this.bossSprite;
+    const dx=this.player.x-sp.x,dir=dx>=0?1:-1;
+    sp.setFlipX(dir>0);
+    const guardAttacking=this.enemies.some(e=>e.conditional&&e.alive&&e.action.phase==='attack');
+    if(b.currentAction==='warn'){sp.setVelocityX(0);sp.play('boss-warn',true);if(b.actionChanged)this.effect('fx_warn',sp.x,sp.y-80,cfg.warn);}
+    else if(b.currentAction==='strike'){
+      if(b.attackKind==='charge'){sp.setVelocityX(guardAttacking?0:dir*cfg.speed*1.5);sp.play('boss-charge',true);}
+      else if(b.attackKind==='slam'){
+        sp.setVelocityX(0);if(b.actionChanged&&sp.body.blocked.down)sp.setVelocityY(cfg.jumpVel);sp.play('boss-slam',true);
+      }else{
+        sp.setVelocityX(0);sp.play('boss-wave',true);
+        if(b.actionChanged&&!guardAttacking){for(const side of [-1,1]){
+          const orb=this.bossProjectiles.create(sp.x,sp.y+32,'fx_wave').setDepth(9).setDisplaySize(45,18);
+          orb.setVelocityX(side*(130+b.phase*20));this.time.delayedCall(1700,()=>{if(orb.active)orb.destroy();});
+        }}
+      }
+      if(!guardAttacking&&Math.abs(dx)<46&&Math.abs(this.player.y-sp.y)<100)this.hurtPlayer(1);
+    }else if(b.currentAction==='recover'){sp.setVelocityX(0);sp.play('boss-recover',true);}
+    else{sp.setVelocityX(Math.abs(dx)>65?dir*cfg.speed*.45:0);sp.play('boss-idle',true);}
+    sp.x=Phaser.Math.Clamp(sp.x,3850,4700);
+    this.hudBossFill.width=Math.max(0,206*b.hp/b.maxHp);
+    this.hudBossName.setText(cfg.name.toUpperCase()+' — FASE '+b.phase+' • '+b.hp+'/36');
   }
 
   updateCatClaws() {
@@ -1492,13 +1540,13 @@ export class GameScene extends Phaser.Scene {
       this.enemies.forEach((e) => {
         if (!e.alive || !claw.active) return;
         if (Phaser.Math.Distance.Between(claw.x, claw.y, e.sprite.x, e.sprite.y) < 20) {
-          this.damageEnemy(e, computePlayerAttackDamage(this.inv, 'cat'));
+          this.damageEnemy(e, computePlayerAttackDamage(this.inv, 'cat'),'cat');
           claw.destroy();
         }
       });
       if (this.bossSprite && this.bossState && !this.bossState.defeated && claw.active) {
         if (Phaser.Math.Distance.Between(claw.x, claw.y, this.bossSprite.x, this.bossSprite.y) < 38) {
-          this.hitBoss(computePlayerAttackDamage(this.inv, 'cat'));
+          this.hitBoss(computePlayerAttackDamage(this.inv, 'cat'),'cat');
           claw.destroy();
         }
       }
@@ -1510,27 +1558,30 @@ export class GameScene extends Phaser.Scene {
     this.levelComplete = true;
     this.rq.sfx.victory();
     const chestsOpened = this.chests.filter((c) => c.opened).length;
+    const points=finishScore(this.score,this.levelId,this.timer.elapsedMs);
     const res = recordLevelCompletion(
       this.rq.save,
       this.levelId,
       this.timer.elapsedMs,
       this.inv.assisted,
       this.levelData.companionUnlock,
-      chestsOpened
+      chestsOpened, points
     );
     this.rq.save = persistSaveData(this.rq.storage, res.save);
-    this.scene.start('VictoryScene', {
+    const result = {
       levelId: this.levelId,
       levelName: this.levelData.name,
       elapsedMs: this.timer.elapsedMs,
       assisted: this.inv.assisted,
       isNewRecord: res.isNewRecord,
-      chestsOpened,
+      chestsOpened, points, isNewScore:res.isNewScore, carry:{nuggets:this.inv.nuggets,sticks:this.inv.sticks,stickDurability:this.inv.stickDurability},
       isFinal: this.levelId === 6,
-    });
+    };
+    if(this.levelId===6)this.scene.start('StorybookScene',{kind:'end',nextData:result});else this.scene.start('VictoryScene',result);
   }
 
   updateHud() {
+    if(this.hudScoreText)this.hudScoreText.setText('PTS '+String(this.score.points).padStart(6,'0'));
     // Hearts (blue diamond crystal when diamond armor is active)
     for (let i = 0; i < 3; i += 1) {
       const filled = i < this.inv.hearts;

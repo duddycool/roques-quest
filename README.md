@@ -1,12 +1,13 @@
-# Roque’s Quest
+# Roque’s Quest v2.1
 
-Aventura original de plataformas 16-bit, beta web V20. Seis niveles, tres compañeros, controles táctiles y de teclado, progreso local y funcionamiento offline tras la primera carga.
+Aventura original de plataformas 16-bit: seis niveles, tres compañeros, cuentos ilustrados, récords y controles táctiles, teclado y gamepad. La versión 2.1 está versionada en esta rama y funciona sin servicios de IA ni claves. La versión 2.0 permanece independiente.
 
-## Jugar
-https://duddycool.github.io/roques-quest/
+## Ejecutar localmente
+Desde esta carpeta: `python3 -m http.server 8000`, y abre `http://localhost:8000/`.
 
 ## Créditos
-Motor Phaser (licencia MIT, vendor/phaser/LICENSE.md). Música CC0 de Juhani Junkala; detalles en assets/audio/AUDIO_MANIFEST.md. Arte y juego originales.
+Motor Phaser (licencia MIT, `vendor/phaser/LICENSE.md`). Música CC0 de Juhani Junkala (véase `assets/audio/AUDIO_MANIFEST.md`). Arte y juego originales.
 
-## Estructura del repositorio
-El código de la aplicación está disponible en `src/` y los archivos raíz. El ZIP `roques-quest-v16.zip` conserva la distribución completa, incluidos los recursos gráficos, música y motor. El flujo de Pages extrae el ZIP y superpone el código de la rama principal. No se requieren claves, instalación ni servicios de IA.
+## Versiones
+- v2.1: este checkout, etiqueta `v2.1`.
+- v2.0: rama `main` y https://duddycool.github.io/roques-quest/ (sin cambios).

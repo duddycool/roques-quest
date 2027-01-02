@@ -1,6 +1,89 @@
-const CACHE_PREFIX = 'roque-quest-web-';
-const CACHE_NAME = 'roque-quest-web-v20';
+const CACHE_PREFIX = 'roque-quest-v21-local-';
+const CACHE_NAME = 'roque-quest-v21-local-r4';
 const ASSETS = [
+  './src/domain/storybook.js',
+  './src/domain/respawn.js',
+  './src/phaser/scenes/StorybookScene.js',
+  './assets/story/open-1.png',
+  './assets/story/open-1-paper.png',
+  './assets/story/open-2.png',
+  './assets/story/open-2-paper.png',
+  './assets/story/open-3.png',
+  './assets/story/open-3-paper.png',
+  './assets/story/open-4.png',
+  './assets/story/open-4-paper.png',
+  './assets/story/open-5.png',
+  './assets/story/open-5-paper.png',
+  './assets/story/end-1.png',
+  './assets/story/end-1-paper.png',
+  './assets/story/end-2.png',
+  './assets/story/end-2-paper.png',
+  './assets/story/end-3.png',
+  './assets/story/end-3-paper.png',
+  './assets/story/end-4.png',
+  './assets/story/end-4-paper.png',
+
+  './src/domain/scoring.js',
+  './src/domain/combatV21.js',
+  './assets/v21/icon-roque-192.png',
+  './assets/v21/fx_crumb.png',
+  './assets/v21/sword_attack.png',
+  './assets/v21/canopy_branch.png',
+  './assets/v21/npc_nino.png',
+  './assets/v21/pine_short.png',
+  './assets/v21/pine_wide.png',
+  './assets/v21/tiles_mountain.png',
+  './assets/v21/castle_wall.png',
+  './assets/v21/title_arcade_v21.png',
+  './assets/v21/crocon_red.png',
+  './assets/v21/sword_mount.png',
+  './assets/v21/npc_abuela.png',
+  './assets/v21/tiles_forest.png',
+  './assets/v21/rojil_red.png',
+  './assets/v21/crocon_green.png',
+  './assets/v21/rojil_purple.png',
+  './assets/v21/sakura_tall.png',
+  './assets/v21/alasombra_red.png',
+  './assets/v21/sakura_grande.png',
+  './assets/v21/pine_tall.png',
+  './assets/v21/alasombra_purple.png',
+  './assets/v21/fx_dust.png',
+  './assets/v21/npc_hombre.png',
+  './assets/v21/castle_balcony.png',
+  './assets/v21/tiles_village.png',
+  './assets/v21/iron.png',
+  './assets/v21/fx_slash.png',
+  './assets/v21/tabachin.png',
+  './assets/v21/ogre_green.png',
+  './assets/v21/tiles_cave.png',
+  './assets/v21/fx_diamond.png',
+  './assets/v21/mount_rock.png',
+  './assets/v21/king.png',
+  './assets/v21/log.png',
+  './assets/v21/sword_idle.png',
+  './assets/v21/fx_wave.png',
+  './assets/v21/tiles_castle.png',
+  './assets/v21/sakura_joven.png',
+  './assets/v21/ogre_purple.png',
+  './assets/v21/sign.png',
+  './assets/v21/crocon_purple.png',
+  './assets/v21/crystal.png',
+  './assets/v21/npc_mujer_morena.png',
+  './assets/v21/fx_warn.png',
+  './assets/v21/alasombra_green.png',
+  './assets/v21/npc_abuelo_moreno.png',
+  './assets/v21/maple.png',
+  './assets/v21/npc_nina.png',
+  './assets/v21/diamond_sword.png',
+  './assets/v21/rojil_green.png',
+  './assets/v21/sword_jump.png',
+  './assets/v21/bridge.png',
+  './assets/v21/fx_hurt.png',
+  './assets/v21/tiles_canopy.png',
+  './assets/v21/icon-roque-512.png',
+  './assets/v21/ogre_red.png',
+  './assets/v21/fx_crate.png',
+
   './',
   './index.html',
   './styles.css',
@@ -124,6 +207,8 @@ function isAppShellRequest(request, url) {
   return p.endsWith('/') || p.endsWith('.html') || p.endsWith('.js') || p.endsWith('.css') || p.endsWith('.webmanifest');
 }
 
+function ownMatch(request,options){return caches.open(CACHE_NAME).then(c=>c.match(request,options));}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -147,9 +232,9 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           if (req.mode === 'navigate') {
-            return caches.match('./index.html').then((m) => m || caches.match(req, { ignoreSearch: true }));
+            return ownMatch('./index.html').then((m) => m || ownMatch(req, { ignoreSearch: true }));
           }
-          return caches.match(req).then((m) => m || caches.match(req, { ignoreSearch: true }));
+          return ownMatch(req).then((m) => m || ownMatch(req, { ignoreSearch: true }));
         })
     );
     return;
@@ -157,7 +242,7 @@ self.addEventListener('fetch', (event) => {
 
   // Exact cache-first for static media assets (.png/.ogg/.jpg) — fast & offline-ready.
   event.respondWith(
-    caches.match(req).then((cached) => {
+    ownMatch(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.ok) {
