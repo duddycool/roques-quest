@@ -66,7 +66,13 @@
           const reg = await sw.register('./sw.js', {updateViaCache:'none'});
           reg.update().catch(()=>{});
           const deadline = Date.now()+75000;
+          let requestedActivation = null;
           while (!(await probe(sw.controller))) {
+            // Chromium may retain an installed worker as waiting during migration.
+            if (reg.waiting && reg.waiting !== requestedActivation) {
+              requestedActivation = reg.waiting;
+              requestedActivation.postMessage({type:'SKIP_WAITING'});
+            }
             if (Date.now() > deadline) throw new Error('update timeout');
             await new Promise(r=>setTimeout(r,200));
           }
