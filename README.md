@@ -10,4 +10,5 @@ Motor Phaser (licencia MIT, `vendor/phaser/LICENSE.md`). Música CC0 de Juhani J
 
 ## Versiones
 - v2.1: este checkout, etiqueta `v2.1`.
-- v2.0: rama `main` y https://duddycool.github.io/roques-quest/ (sin cambios).
+- v2.1: versión pública actual en https://duddycool.github.io/roques-quest/.
+- v2.0: rama `web/v2.0` y etiqueta `v2.0`, preservadas.

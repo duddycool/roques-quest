@@ -38,6 +38,46 @@
 
     <!-- Local vendored official Phaser 3.90.0 (no runtime CDN) -->
     <script src="./vendor/phaser/phaser.min.js"></script>
-    <script type="module" src="./src/main.js?v=2.1"></script>
+    <script type="module">
+      // Pages-only migration: an existing v2.0 root worker can serve stale images.
+      // Wait for the verified v2.1 cache to control this document before starting.
+      const sw = navigator.serviceWorker;
+      const build = 'roque-quest-v21-local-pages-r5';
+      const game = () => import('./src/main.js?v=2.1');
+      const probe = (worker) => new Promise(resolve => {
+        if (!worker) return resolve(false);
+        const channel = new MessageChannel();
+        let timer = setTimeout(() => {channel.port1.close(); resolve(false);}, 350);
+        channel.port1.onmessage = e => {
+          clearTimeout(timer); channel.port1.close(); resolve(e.data?.build === build);
+        };
+        try { worker.postMessage({type:'RQ_BUILD'}, [channel.port2]); }
+        catch {clearTimeout(timer);channel.port1.close();resolve(false);}
+      });
+      if (!sw || !sw.controller || await probe(sw.controller)) {
+        await game();
+      } else {
+        const status = document.createElement('div');
+        status.setAttribute('role','status');
+        status.style.cssText='position:fixed;inset:0;z-index:9999;background:#0e0b1a;color:#e6f7ff;display:grid;place-content:center;text-align:center;padding:24px;font:16px monospace';
+        status.textContent='Actualizando Roque’s Quest a v2.1…';
+        document.body.append(status);
+        try {
+          const reg = await sw.register('./sw.js', {updateViaCache:'none'});
+          reg.update().catch(()=>{});
+          const deadline = Date.now()+75000;
+          while (!(await probe(sw.controller))) {
+            if (Date.now() > deadline) throw new Error('update timeout');
+            await new Promise(r=>setTimeout(r,200));
+          }
+          status.remove();
+          await game();
+        } catch {
+          status.textContent='No se completó la actualización. Conéctate a internet y vuelve a abrir el juego.';
+          const retry=document.createElement('button');
+          retry.textContent='Reintentar';retry.onclick=()=>location.reload();status.append(retry);
+        }
+      }
+    </script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'roque-quest-v21-local-';
-const CACHE_NAME = 'roque-quest-v21-local-r4';
+const CACHE_NAME = 'roque-quest-v21-local-pages-r5';
 const ASSETS = [
   './src/domain/storybook.js',
   './src/domain/respawn.js',
@@ -187,7 +187,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
+            .filter((k) => (k.startsWith(CACHE_PREFIX) || k.startsWith('roque-quest-web-')) && k !== CACHE_NAME)
             .map((k) => caches.delete(k))
         )
       )
@@ -196,6 +196,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'RQ_BUILD' && event.ports[0]) {
+    event.ports[0].postMessage({ build: CACHE_NAME });
+    return;
+  }
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }

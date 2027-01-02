@@ -1,0 +1,38 @@
+name: Deploy Roque's Quest to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Prepare static game
+        run: |
+          mkdir -p dist
+          cp index.html styles.css manifest.webmanifest sw.js dist/
+          cp -R src assets vendor dist/
+          test -s dist/assets/v21/icon-roque-192.png
+          test -s dist/assets/v21/icon-roque-512.png
+          touch dist/.nojekyll
+          test -s dist/index.html
+          test -s dist/assets/sprites/roque_dog.png
+          test -s dist/assets/story/end-4.png
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
